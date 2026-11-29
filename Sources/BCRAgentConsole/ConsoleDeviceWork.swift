@@ -318,6 +318,9 @@ final class ConsoleDeviceWork: ObservableObject {
         guiVirtualSurface?.awaitPresentation = { [weak ui] in
             if let task = ui?.uiPublishTask { await task.value }
         }
+        presetWork.onPauseForPresetChange = { [weak output] in
+            if let output, output.settings.enabled { output.stop(failure: L10n.text("实机预设已改变")) }
+        }
         presetWork.recovery = recoveryWork
         presetWork.isConnecting = { [weak connectionWork] in connectionWork?.connectingHardware ?? false }
         presetWork.isStarting = { [weak connectionWork] in connectionWork?.startingMIDI ?? false }
@@ -672,6 +675,8 @@ final class ConsoleDeviceWork: ObservableObject {
                     action: .switchToHardware
                 )
             }
+        case let .unmappedHardwareInput(id):
+            presetWork.checkPresetAfterUnmappedInput(id)
         case let .touched(control):
             connectionWork.noteTouched(control)
             guard followsTouch else { return }

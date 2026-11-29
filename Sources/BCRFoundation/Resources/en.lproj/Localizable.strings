@@ -1101,3 +1101,13 @@
 "此虚拟控制台仅提供独立的显示接口。" = "This virtual console provides only its separate display endpoint.";
 
 "虚拟控制台不提供外部输出。" = "External output is unavailable in the virtual console.";
+"收到未学习的 {0}，正在核对实机预设。" = "Received an unlearned input ({0}). Checking the hardware preset.";
+"实机已切到 {0}，软件已回到 Mock。要沿用原映射，请在实机切回 {1}，再按硬件现状连接。" = "The hardware switched to {0}. The console is back in Mock. To use the previous mapping, recall {1} on the device and connect using hardware values.";
+"实机预设 {0} 发来的 {1} 不在已学习映射中。若刚换预设，请切回原预设；若要使用此控件，请快速学习。" = "The hardware preset {0} sent {1}, which has no learned binding. If you changed presets, recall the previous one. To bind this control, use Quick Learn.";
+"收到未学习的 {0}，核对实机预设失败：{1}。请检查实机预设。" = "Received an unlearned input ({0}). Preset check failed: {1}. Check the preset on the device.";
+"硬件连接失败：{0}。若刚换预设，请在实机切回学习映射时使用的预设，再按硬件现状连接。" = "Hardware connection failed: {0}. If you changed presets, recall the preset used for learning and connect using hardware values.";
+"（名称未知）" = "(unknown name)";
+"实机预设 {0} 的定义已变化，软件已回到 Mock。请核对实机编号，切回原预设后按硬件现状连接。" = "The definition of hardware preset {0} has changed. The console is back in Mock. Check the slot on the device, recall the previous preset and connect using hardware values.";
+"实机预设已改变" = "Hardware preset changed";
+"{0}。实机当前预设为 {1}" = "{0}. The current hardware preset is {1}";
+"{0}。核对实机预设失败：{1}" = "{0}. The preset check failed: {1}";

@@ -237,11 +237,13 @@ final class HardwareStartupTests: XCTestCase {
         let stores = ConsoleStores(hardwareMap: JSONFileStore(fileURL: directory.appending(path: "map.json")),
                                    configuration: JSONFileStore(fileURL: directory.appending(path: "config.json")))
         try stores.hardwareMap.save(.mockPreset())
-        let device = StartupMIDI(); device.failure = true
+        let device = StartupMIDI(); device.failure = true; device.supportsPresets = true
         let model = ConsoleViewModel(stores: stores, midiService: device, timing: .immediate)
         try await confirmRead(model)
         XCTAssertEqual(model.source, .mock)
         XCTAssertEqual(model.notice?.level, .error)
+        XCTAssertTrue(model.notice?.text.contains("P-8") == true)
+        XCTAssertTrue(model.notice?.text.contains("Drain") == true)
         XCTAssertTrue(device.sent.isEmpty)
     }
 

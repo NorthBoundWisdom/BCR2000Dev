@@ -98,3 +98,11 @@ struct HardwareConnectionPrompt: Identifiable {
     let route: MIDIConnectionSnapshot
     let canRead: Bool
 }
+
+extension BCRPresetNames {
+    func displayLabel(verifiedNumber: Int? = nil) -> LocalizedMessage {
+        guard let name = temporaryName else { return "（名称未知）" }
+        if let presetNumber = verifiedNumber ?? presetNumber { return .verbatim("P-\(presetNumber)「\(name)」") }
+        return .verbatim("「\(name)」")
+    }
+}

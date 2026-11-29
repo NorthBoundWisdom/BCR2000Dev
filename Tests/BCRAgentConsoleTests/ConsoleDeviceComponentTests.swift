@@ -31,8 +31,15 @@ private final class ComponentMIDI: MIDIService {
     func start() throws { onConnection?(connection) }
     func selectEndpoints(_ selection: MIDIEndpointSelection) {}
     func send(_ message: MIDIVoiceMessage) throws { sent.append(message) }
+    var temporaryName = "Component"
+    var duplicateName = false
+    var namesRead = 0
     func readPresetNames() async throws -> BCRPresetNames {
-        .init(temporary: "Component", memory: (1 ... 32).map { $0 == 8 ? "Component" : "P\($0)" })
+        namesRead += 1
+        return .init(
+            temporary: temporaryName,
+            memory: (1 ... 32).map { ($0 == 8 || (duplicateName && $0 == 2)) ? "Component" : "P\($0)" }
+        )
     }
 
     func readCurrentPreset() async throws -> Data {
@@ -229,6 +236,54 @@ final class ConsoleConnectionComponentTests: XCTestCase {
 
 @MainActor
 final class ConsolePresetComponentTests: XCTestCase {
+    func testUnmappedHardwareInputChecksPresetAndPausesAfterConfirmedChange() async throws {
+        let fixture = try ComponentFixture(); defer { fixture.removeFiles() }
+        let session = fixture.context.session
+        session.onEvent = { event in
+            if case let .unmappedHardwareInput(id) = event { fixture.preset.checkPresetAfterUnmappedInput(id) }
+        }
+        defer { session.onEvent = nil }
+        session.selectSource(.hardware)
+        fixture.preset.refreshDisplayFromDevice()
+        try await XCTUnwrap(fixture.preset.displayReadTask).value
+        fixture.device.temporaryName = "P2"
+        let map = session.learnedHardwareMap
+        let sent = fixture.device.sent
+        fixture.device.onMessages?([.controlChange(channel: 0, number: 1, value: 12)])
+        XCTAssertNil(fixture.preset.displayReadTask)
+        let unknown = MIDIVoiceMessage.noteOn(channel: 5, number: 8, velocity: 127)
+        fixture.device.onMessages?([unknown, unknown])
+        try await XCTUnwrap(fixture.preset.displayReadTask).value
+        XCTAssertEqual(fixture.device.namesRead, 2)
+        XCTAssertEqual(session.source, .mock)
+        XCTAssertEqual(session.learnedHardwareMap, map)
+        XCTAssertTrue(fixture.context.presentation.notice?.text.contains("P2") == true)
+        XCTAssertTrue(fixture.context.presentation.notice?.text.contains("Component") == true)
+        XCTAssertEqual(fixture.device.sent, sent)
+        fixture.device.onMessages?([unknown])
+        XCTAssertNil(fixture.preset.displayReadTask)
+    }
+
+    func testSamePresetUnlearnedControlKeepsHardwareAndChangedSameNameDefinitionPauses() async throws {
+        let fixture = try ComponentFixture(); defer { fixture.removeFiles() }
+        let preset = fixture.preset, session = fixture.context.session
+        session.selectSource(.hardware)
+        preset.refreshDisplayFromDevice()
+        try await XCTUnwrap(preset.displayReadTask).value
+        let unknown = MIDIControlID(kind: .note, channel: 15, number: 10)
+        fixture.device.duplicateName = true
+        preset.checkPresetAfterUnmappedInput(unknown)
+        try await XCTUnwrap(preset.displayReadTask).value
+        XCTAssertEqual(session.source, .hardware)
+        XCTAssertTrue(fixture.context.presentation.notice?.text.contains(unknown.description) == true)
+        fixture.device.preset = BCLFixtures.dump(["$rev R1", "$preset", ".name 'Component'", ".egroups 4",
+                                                  "$encoder 1", ".easypar CC 16 12 0 127 absolute", "$end"])
+        preset.checkPresetAfterUnmappedInput(unknown)
+        try await XCTUnwrap(preset.displayReadTask).value
+        XCTAssertEqual(session.source, .mock)
+        XCTAssertTrue(fixture.context.presentation.notice?.text.contains("Component") == true)
+    }
+
     func testIndependentPresetCancelledOldReadCannotClearReplacementHandle() async throws {
         let fixture = try ComponentFixture(); defer { fixture.removeFiles() }
         fixture.context.session.selectSource(.hardware)

@@ -163,6 +163,7 @@ macOS system menus, file panels, system dialog buttons, and system error descrip
    - Defer connection: stay in Mock (Esc).
 
    The device stays unchanged until confirmation. Reconnection does not replay stale input from the disconnected period.
+   In hardware mode, an unlearned input prompts a read-only preset check. If the preset has changed, the console returns to Mock and shows which preset to recall before reconnecting. A MIDI address shared by both presets cannot trigger this check on its own.
 4. **Learn mappings**: select a control on the panel, start learning from the inspector, then turn the encoder or press the button.
    Learning advances automatically to the next unlearned control in that section. Bulk learning can read all 32 physical knobs (56 logical positions)
    from the current hardware preset and snapshot, creating parameters only for unassigned knobs without guessing CCs or rewriting the device preset.

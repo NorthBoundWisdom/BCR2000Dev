@@ -43,6 +43,7 @@ public enum SurfaceSessionEvent: Equatable, Sendable {
     case sourceChanged(DeviceSource)
     case pageChanged
     case connected(MIDIConnectionSnapshot)
+    case unmappedHardwareInput(MIDIControlID)
     case touched(BCRControlID)
     case buttonActivity(BCRControlID, pressed: Bool?)
     /// A control was operated on the device itself (not an echo of feedback), with the raw value it sent.
@@ -1240,7 +1241,8 @@ public final class SurfaceSession {
                 onEvent?(.learned(control, midi, next: engine.learnTarget))
                 persistHardwareMap()
             case let .learnRejected(control, error): onEvent?(.learnRejected(control, error))
-            case .unmappedInput: break // The raw input remains visible in the monitor.
+            case let .unmappedInput(id):
+                if source == .hardware { onEvent?(.unmappedHardwareInput(id)) }
             }
             if let connectionScope, connectionScope != connectionScopeRevision { break }
         }

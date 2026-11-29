@@ -43,6 +43,7 @@ final class ConsolePresetWork: ObservableObject, ConsoleDeviceOwner, ConsolePres
     let recoveryStore: ConsoleRecoveryStore
     weak var recovery: ConsoleRecoveryWork?
     var isConnecting: @MainActor () -> Bool = { false }
+    var onPauseForPresetChange: @MainActor () -> Void = {}
     var isStarting: @MainActor () -> Bool = { false }
     var connectingHardware: Bool { isConnecting() }
     var startingMIDI: Bool { isStarting() }
@@ -59,6 +60,9 @@ final class ConsolePresetWork: ObservableObject, ConsoleDeviceOwner, ConsolePres
     private var alignmentRoute: MIDIConnectionSnapshot?
     private(set) var displayReadTask: Task<Void, Never>?
     private var displayReadID: UUID?
+    private var pendingUnmappedInput: MIDIControlID?
+    private var checkingUnmappedInput = false
+    private var nextPresetCheck: Double = 0
     var presetNumberEvidence: PresetNumberEvidence?
     private var latestDisplayDump: (route: PresetRestoreRoute, dump: Data)?
     @Published private(set) var pendingPresetNumberConfirmation: PresetNumberConfirmation?
@@ -85,6 +89,7 @@ final class ConsolePresetWork: ObservableObject, ConsoleDeviceOwner, ConsolePres
     }
 
     func clearNumberContext() {
+        pendingUnmappedInput = nil; nextPresetCheck = 0
         presetNumberEvidence = nil
         latestDisplayDump = nil; pendingPresetNumberConfirmation = nil; selectedPresetNumber = nil
     }
@@ -146,6 +151,77 @@ final class ConsolePresetWork: ObservableObject, ConsoleDeviceOwner, ConsolePres
         setDisplayPreset(nil)
     }
 
+    func checkPresetAfterUnmappedInput(_ input: MIDIControlID) {
+        guard canCheckDisplayPresetNumber, !session.learnedHardwareMap.entries.isEmpty,
+              !checkingUnmappedInput, pendingUnmappedInput == nil, presetAlignment == nil else { return }
+        notice = ConsoleNotice(level: .warning, message: "收到未学习的 \(input)，正在核对实机预设。")
+        guard displayReadTask == nil else {
+            pendingUnmappedInput = input
+            return
+        }
+        let route = connection, id = UUID()
+        checkingUnmappedInput = true
+        displayReadID = id
+        displayReadTask = Task { @MainActor [weak self] in
+            guard let self else { return }
+            defer {
+                self.checkingUnmappedInput = false
+                self.finishDisplayRead(id)
+            }
+            do {
+                let delay = self.nextPresetCheck - self.timing.work.now()
+                if delay > 0 { try await self.timing.work.sleep(.seconds(delay)) }
+                try self.requirePresetRoute(route)
+                try await self.checkActivePreset(input: input, route: route)
+                self.nextPresetCheck = self.timing.work.now() + 5
+            } catch {
+                guard !Task.isCancelled, self.source == .hardware,
+                      self.connection.hasSameRoute(as: route) else { return }
+                self.nextPresetCheck = self.timing.work.now() + 5
+                self.notice = ConsoleNotice(level: .warning,
+                                            message: "收到未学习的 \(input)，核对实机预设失败：\(error: error)。请检查实机预设。")
+            }
+        }
+    }
+
+    private func checkActivePreset(input: MIDIControlID, route: MIDIConnectionSnapshot) async throws {
+        let previous = verifiedDisplayNames.flatMap { $0.route.hasSameRoute(as: route) ? $0.names : nil }
+        let names = try await withDisplayTransfer { try await self.midi.readPresetNames() }
+        try requirePresetRoute(route)
+        if let previous, let old = previous.temporaryName, let current = names.temporaryName, current != old {
+            let original = previous.displayLabel(verifiedNumber: display.preset)
+            pauseForPresetChange("实机已切到 \(names.displayLabel())，软件已回到 Mock。要沿用原映射，请在实机切回 \(original)，再按硬件现状连接。")
+            return
+        }
+        // Same-name slots can have different controls. Compare the working copies without live values.
+        if names.candidates.count > 1, let baseline = latestDisplayDump, baseline.route.matches(route) {
+            let dump = try await withDisplayTransfer { try await self.midi.readCurrentPreset() }
+            try requirePresetRoute(route)
+            if try BCRPresetAlignment.identityLines(of: dump) != BCRPresetAlignment.identityLines(of: baseline.dump) {
+                pauseForPresetChange("实机预设 \(names.displayLabel()) 的定义已变化，软件已回到 Mock。请核对实机编号，切回原预设后按硬件现状连接。")
+                return
+            }
+        }
+        if previous != names { acceptDisplayNames(names, route: route) }
+        notice = ConsoleNotice(level: .warning,
+                               message: "实机预设 \(names.displayLabel()) 发来的 \(input) 不在已学习映射中。若刚换预设，请切回原预设；若要使用此控件，请快速学习。")
+    }
+
+    private func pauseForPresetChange(_ message: LocalizedMessage) {
+        invalidateDisplayNumber()
+        session.selectSource(.mock)
+        onPauseForPresetChange()
+        notice = ConsoleNotice(level: .warning, message: message, action: .switchToHardware)
+    }
+
+    private func finishDisplayRead(_ id: UUID) {
+        guard displayReadID == id else { return }
+        displayReadTask = nil; displayReadID = nil
+        let input = pendingUnmappedInput
+        pendingUnmappedInput = nil
+        if !Task.isCancelled, let input { checkPresetAfterUnmappedInput(input) }
+    }
+
     func refreshDisplayFromDevice() {
         do { try session.requireHardwareAccess("gui_preset") } catch { report(error); return }
         guard canConfigureMIDI, midi.supportsStartupConfiguration, source == .hardware, connection.isConnected,
@@ -156,7 +232,7 @@ final class ConsolePresetWork: ObservableObject, ConsoleDeviceOwner, ConsolePres
         displayReadID = id
         displayReadTask = Task { @MainActor [weak self] in
             guard let self else { return }
-            defer { if self.displayReadID == id { self.displayReadTask = nil; self.displayReadID = nil } }
+            defer { self.finishDisplayRead(id) }
             await previous?.value
             var freshNames: BCRPresetNames?
             do {

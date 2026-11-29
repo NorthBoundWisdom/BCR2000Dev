@@ -270,7 +270,26 @@ final class ConsoleConnectionWork: ObservableObject, ConsoleDeviceOwner {
                 }
             } catch {
                 guard self.startupTaskID == operation else { return }
-                self.notice = ConsoleNotice(level: .error, message: "硬件连接失败：\(error: error)")
+                guard error is HardwareSnapshotError, self.source == .mock, self.connection.hasSameRoute(as: route),
+                      !Task.isCancelled
+                else {
+                    self.notice = ConsoleNotice(level: .error, message: "硬件连接失败：\(error: error)")
+                    return
+                }
+                var detail: LocalizedMessage = "\(error: error)"
+                if self.midi.supportsStartupConfiguration {
+                    do {
+                        let names = try await self.withDisplayTransfer { try await self.midi.readPresetNames() }
+                        detail = "\(detail)。实机当前预设为 \(names.displayLabel())"
+                    } catch {
+                        detail = "\(detail)。核对实机预设失败：\(error: error)"
+                    }
+                }
+                guard !Task.isCancelled, self.startupTaskID == operation, self.source == .mock,
+                      self.connection.hasSameRoute(as: route) else { return }
+                self.notice = ConsoleNotice(level: .error,
+                                            message: "硬件连接失败：\(detail)。若刚换预设，请在实机切回学习映射时使用的预设，再按硬件现状连接。",
+                                            action: .switchToHardware)
             }
         }
     }
