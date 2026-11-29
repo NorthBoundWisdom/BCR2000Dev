@@ -404,35 +404,51 @@ final class PresetRestoreSafetyTests: XCTestCase {
         XCTAssertEqual(try store.load()?.acknowledgedLines, device.batches.last?.count)
     }
 
+    func testGoldenWorkingCopyRejectsAlignmentAndRestoreBeforeSendingFrames() async throws {
+        let (model, device, _, root) = try await context()
+        defer { try? FileManager.default.removeItem(at: root) }
+        let sent = device.batches.count
+        device.memory = [1: device.preset]
+        model.restorePresetBeforeAlignment()
+        try await settle(model, failed)
+        XCTAssertEqual(device.batches.count, sent)
+        model.dismissPresetAlignment()
+        model.beginPresetAlignment(); try await settle(model) { $0 == .preview }
+        var options = BCRPresetAlignment.Options(); options.enableButtonFunctions = true
+        model.setAlignmentOptions(options)
+        model.applyPresetAlignment(); try await settle(model, failed)
+        XCTAssertEqual(device.batches.count, sent)
+    }
+
     func testLockedAlignmentCarriesContentProvenNumberAndRestoreResolvesOriginal() async throws {
         let (model, device, _, root) = try await context(aligned: false)
         defer { try? FileManager.default.removeItem(at: root) }
-        device.memory = [1: device.preset, 8: BCLFixtures.dump(["$rev R1", "$preset", ".name 'Safety'", "$end"])]
+        device.memory = [2: device.preset, 8: BCLFixtures.dump(["$rev R1", "$preset", ".name 'Safety'", "$end"])]
         try await align(model)
         XCTAssertEqual(model.deviceKeysLocked, true)
-        XCTAssertEqual(model.displayText, "P- 1")
+        XCTAssertEqual(model.displayText, "P- 2")
         let proofStore = JSONFileStore<[PresetNumberRecord]>(fileURL: root
             .appending(path: "preset-number-evidence.json"))
         XCTAssertTrue(try XCTUnwrap(proofStore.load()).allSatisfy { $0.uniquenessProven == true })
         let reads = device.memoryReads
         model.beginPresetAlignment(); try await settle(model) { $0 == .preview }
-        XCTAssertEqual(model.displayText, "P- 1")
+        XCTAssertEqual(model.displayText, "P- 2")
         XCTAssertEqual(device.memoryReads, reads)
         model.dismissPresetAlignment()
         model.requestPresetNumberConfirmation()
         try await waitUntil { model.pendingPresetNumberConfirmation != nil }
         let confirmation = try XCTUnwrap(model.pendingPresetNumberConfirmation)
-        model.confirmDisplayPresetNumber(confirmation.id, number: 1)
+        model.confirmDisplayPresetNumber(confirmation.id, number: 2)
         model.restorePresetBeforeAlignment(); try await settle(model) { $0 == .finished }
-        XCTAssertEqual(model.displayText, "P- 1")
+        XCTAssertEqual(model.displayText, "P- 2")
         // Reconnecting reads the working copy again; the identical aligned definition was proven
-        // as slot 1 on this route, so its definition-bound record restores the number without
+        // as slot 2 on this route, so its definition-bound record restores the number without
         // re-reading the same-named slots (which could never match an edited copy).
         try await align(model)
         let readsBeforeReconnect = device.memoryReads
         model.selectSource(.mock); model.selectSource(.hardware)
         try await model.waitForBackgroundWork()
-        XCTAssertEqual(model.displayText, "P- 1")
+        XCTAssertEqual(model.displayText, "P- 2")
         XCTAssertEqual(device.memoryReads, readsBeforeReconnect)
         XCTAssertTrue(try XCTUnwrap(proofStore.load()).allSatisfy { $0.uniquenessProven == true })
     }
@@ -440,10 +456,10 @@ final class PresetRestoreSafetyTests: XCTestCase {
     func testRestoreAfterRestartUsesTheContentProofOfTheRestoredDefinition() async throws {
         let (model, device, stores, root) = try await context(aligned: false)
         defer { try? FileManager.default.removeItem(at: root) }
-        device.memory = [1: device.preset, 8: BCLFixtures.dump(["$rev R1", "$preset", ".name 'Safety'", "$end"])]
-        // The preview proves slot 1 for the original definition by comparing the same-named slots.
+        device.memory = [2: device.preset, 8: BCLFixtures.dump(["$rev R1", "$preset", ".name 'Safety'", "$end"])]
+        // The preview proves slot 2 for the original definition by comparing the same-named slots.
         try await align(model)
-        XCTAssertEqual(model.displayText, "P- 1")
+        XCTAssertEqual(model.displayText, "P- 2")
         model.dismissPresetAlignment()
 
         // 2026-11-14 on hardware: after an app restart the restore wrote the original back but showed ----.
@@ -455,19 +471,19 @@ final class PresetRestoreSafetyTests: XCTestCase {
         )
         restarted.selectSource(.hardware)
         try await restarted.waitForBackgroundWork()
-        XCTAssertEqual(restarted.displayText, "P- 1")
+        XCTAssertEqual(restarted.displayText, "P- 2")
         let reads = device.memoryReads
         restarted.restorePresetBeforeAlignment(); try await settle(restarted) { $0 == .finished }
-        XCTAssertEqual(restarted.displayText, "P- 1")
+        XCTAssertEqual(restarted.displayText, "P- 2")
         XCTAssertEqual(device.memoryReads, reads, "the recorded proof needs no further slot dumps")
     }
 
     func testFailedWriteCannotKeepThePreviousLockProof() async throws {
         let (model, device, _, root) = try await context(aligned: false)
         defer { try? FileManager.default.removeItem(at: root) }
-        device.memory = [1: device.preset, 8: BCLFixtures.dump(["$rev R1", "$preset", ".name 'Safety'", "$end"])]
+        device.memory = [2: device.preset, 8: BCLFixtures.dump(["$rev R1", "$preset", ".name 'Safety'", "$end"])]
         try await align(model)
-        XCTAssertEqual(model.displayText, "P- 1")
+        XCTAssertEqual(model.displayText, "P- 2")
         model.beginPresetAlignment(); try await settle(model) { $0 == .preview }
         var options = BCRPresetAlignment.Options(); options.enableButtonFunctions = true
         model.setAlignmentOptions(options)
@@ -480,12 +496,12 @@ final class PresetRestoreSafetyTests: XCTestCase {
         let (model, device, stores, root) = try await context(aligned: false)
         defer { try? FileManager.default.removeItem(at: root) }
         let original = device.preset
-        device.memory = [1: original, 8: original]
+        device.memory = [2: original, 8: original]
         try await model.waitForBackgroundWork()
         model.requestPresetNumberConfirmation()
         try await waitUntil { model.pendingPresetNumberConfirmation != nil }
         let confirmation = try XCTUnwrap(model.pendingPresetNumberConfirmation)
-        model.confirmDisplayPresetNumber(confirmation.id, number: 1)
+        model.confirmDisplayPresetNumber(confirmation.id, number: 2)
         try await align(model)
         let restartedDevice = RestoreSafetyDevice(device.preset)
         restartedDevice.memory = device.memory
@@ -498,13 +514,13 @@ final class PresetRestoreSafetyTests: XCTestCase {
             .appending(path: "preset-number-evidence.json"))
             .load()
         XCTAssertTrue(records?.allSatisfy { $0.uniquenessProven == false } == true)
-        XCTAssertEqual(model.displayContent, .preset(1), "Manual proof still works within its uninterrupted session")
+        XCTAssertEqual(model.displayContent, .preset(2), "Manual proof still works within its uninterrupted session")
     }
 
     func testUnlockedAlignmentCannotCarryAnAmbiguousNumber() async throws {
         let (model, device, _, root) = try await context(aligned: false)
         defer { try? FileManager.default.removeItem(at: root) }
-        device.memory = [1: device.preset, 8: BCLFixtures.dump(["$rev R1", "$preset", ".name 'Safety'", "$end"])]
+        device.memory = [2: device.preset, 8: BCLFixtures.dump(["$rev R1", "$preset", ".name 'Safety'", "$end"])]
         model.beginPresetAlignment(); try await settle(model) { $0 == .preview }
         var options = BCRPresetAlignment.Options(); options.lockPreset = false
         model.setAlignmentOptions(options)

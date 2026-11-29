@@ -16,9 +16,9 @@
         static let frameDelay: Duration = .milliseconds(20)
         private let time: HostTime
         private let startupDelay: Duration
-        private let presetNumber: Int
-        private let duplicateNames: Bool
-        private let memory: [Int: Data]
+        private var presetNumber: Int
+        private var memory: [Int: Data]
+        private var names: [String]
         private var memoryReads = 0
         var onMessages: (@MainActor ([MIDIVoiceMessage]) -> Void)?
         var onConnection: (@MainActor (MIDIConnectionSnapshot) -> Void)?
@@ -28,6 +28,7 @@
         private let stateURL: URL
         private let original: Data
         private var preset: Data
+        var failNextSnapshot = false
         private var voiceWrites = 0
         private var presetWrites = 0
         private var reads = 0
@@ -42,7 +43,11 @@
             self.time = time
             startupDelay = .milliseconds(delay)
             presetNumber = number
-            duplicateNames = environment["BCR_FIXTURE_DUPLICATE_NAMES"] == "1"
+            let duplicateNames = environment["BCR_FIXTURE_DUPLICATE_NAMES"] == "1"
+            names = (1 ... 32).map { slot in
+                (slot == number || (duplicateNames && [1, 8].contains(slot)))
+                    ? "UI Fixture" : "Fixture \(slot)"
+            }
             stateURL = directory.appending(path: "connection-fixture.json")
             var map = HardwareMap()
             var lines = ["$rev R1", "$preset", ".name 'UI Fixture'", ".egroups 4", ".fkeys on",
@@ -67,7 +72,12 @@
             }
             let bytes = dump(lines)
             let other = dump(lines.map { $0 == ".fkeys on" ? ".fkeys off" : $0 })
-            memory = Dictionary(uniqueKeysWithValues: (1 ... 32).map { ($0, $0 == number ? bytes : other) })
+            let slotNames = names
+            memory = Dictionary(uniqueKeysWithValues: (1 ... 32).map { slot in
+                if slot == number { return (slot, bytes) }
+                if slotNames[slot - 1] == "UI Fixture" { return (slot, other) }
+                return (slot, dump(lines.map { $0 == ".name 'UI Fixture'" ? ".name '\(slotNames[slot - 1])'" : $0 }))
+            })
             original = bytes
             preset = bytes
             try record()
@@ -91,15 +101,16 @@
         func readSnapshot(expected: Set<MIDIControlID>) async throws -> [MIDIVoiceMessage] {
             reads += 1; try record()
             try await time.sleep(Self.readDelay)
+            if failNextSnapshot { failNextSnapshot = false; throw HardwareSnapshotError.invalid }
             return expected.map { MIDI1UMPCodec.feedback(control: $0, value: 40) }
         }
 
         func readPresetNames() async throws -> BCRPresetNames {
             reads += 1; try record()
-            return BCRPresetNames(temporary: "UI Fixture", memory: (1 ... 32).map {
-                ($0 == self.presetNumber || (self.duplicateNames && [1, 8].contains($0)))
-                    ? "UI Fixture" : "Fixture \($0)"
-            })
+            return try BCRPresetNames(
+                temporary: BCRDisplayProfile.read(fromPresetDump: preset).name ?? "",
+                memory: names
+            )
         }
 
         func readCurrentPreset() async throws -> Data {
@@ -122,7 +133,17 @@
                 if index % 30 == 0 { try await time.sleep(Self.frameDelay) }
                 progress(index + 1)
             }
-            preset = Data(frames.joined())
+            let lines = frames.map { String(decoding: $0.dropFirst(9).dropLast(), as: UTF8.self) }
+            if lines.count == 3, lines[1].hasPrefix("$recall "), let slot = Int(lines[1].dropFirst(8)),
+               let saved = memory[slot]
+            {
+                presetNumber = slot; preset = saved
+            } else if lines.count == 3, lines[1].hasPrefix("$store "), let slot = Int(lines[1].dropFirst(7)),
+                      (1 ... 32).contains(slot)
+            {
+                memory[slot] = preset; presetNumber = slot
+                names[slot - 1] = try BCRDisplayProfile.read(fromPresetDump: preset).name ?? ""
+            } else { preset = Data(frames.joined()) }
             try record()
         }
 
@@ -132,7 +153,8 @@
                 withIntermediateDirectories: true
             )
             let data = try JSONSerialization.data(withJSONObject: [
-                "fixture": true, "midiReady": connection.isConnected, "memoryReads": memoryReads,
+                "fixture": true, "activeSlot": presetNumber, "midiReady": connection.isConnected,
+                "memoryReads": memoryReads,
                 "voiceWrites": voiceWrites, "presetWrites": presetWrites, "reads": reads,
                 "matchesOriginal": preset == original,
                 "presetSHA256": SHA256.hash(data: preset).map { String(format: "%02x", $0) }.joined()

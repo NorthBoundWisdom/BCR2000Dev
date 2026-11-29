@@ -54,6 +54,7 @@ final class ConsoleConnectionWork: ObservableObject, ConsoleDeviceOwner {
         [midiInitializationTask, connectionOfferTask, hardwareConnectionTask].compactMap { $0 }
     }
 
+    var bankPresented: @MainActor () -> Bool = { false }
     var hasConnectionOffer: Bool { connectionOfferTask != nil }
     var presetSourceSwitchBlocked: Bool { preset.presetSourceSwitchBlocked }
     init(context: ConsoleDeviceContext, endpointStore: JSONFileStore<MIDIEndpointSelection>,
@@ -153,7 +154,7 @@ final class ConsoleConnectionWork: ObservableObject, ConsoleDeviceOwner {
     }
 
     func offerHardwareConnection() {
-        guard canConfigureMIDI, source == .mock, connection.isConnected, hardwareSwitchWrites,
+        guard !bankPresented(), canConfigureMIDI, source == .mock, connection.isConnected, hardwareSwitchWrites,
               !connectingHardware, !presetSourceSwitchBlocked else { return }
         connectionOfferTask?.cancel()
         declinedHardwareConnectionRoute = nil
@@ -165,7 +166,7 @@ final class ConsoleConnectionWork: ObservableObject, ConsoleDeviceOwner {
             defer { self.connectionOfferTask = nil }
             guard self.source == .mock, self.connection.isConnected,
                   self.connection.hasSameRoute(as: route) else { return }
-            guard self.hardwareSwitchWrites else { return }
+            guard !self.bankPresented(), self.hardwareSwitchWrites, !self.presetSourceSwitchBlocked else { return }
             self.pendingHardwareConnection = HardwareConnectionPrompt(
                 route: self.connection,
                 canRead: self.midi.supportsSnapshotReadback && !self.readableEncoders.isEmpty
@@ -204,7 +205,7 @@ final class ConsoleConnectionWork: ObservableObject, ConsoleDeviceOwner {
 
     func connectHardware(_ id: UUID, mode: HardwareConnectionPrompt.Mode) {
         do { try session.requireHardwareAccess("gui_connect_hardware") } catch { report(error); return }
-        guard let prompt = pendingHardwareConnection, prompt.id == id,
+        guard !presetSourceSwitchBlocked, let prompt = pendingHardwareConnection, prompt.id == id,
               source == .mock, connection.isConnected, connection.hasSameRoute(as: prompt.route) else { return }
         if mode == .read, !prompt.canRead { return }
         declinedHardwareConnectionRoute = nil

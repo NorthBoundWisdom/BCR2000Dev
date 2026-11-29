@@ -541,13 +541,22 @@ public final class SurfaceSession {
 
     /// GUI startup adopts a complete hardware observation before enabling the hardware source.
     public func adoptHardwareSnapshot(_ messages: [MIDIVoiceMessage]) throws {
+        try adoptHardwareSnapshot(messages, installing: nil)
+    }
+
+    public func adoptHardwareSnapshot(_ messages: [MIDIVoiceMessage], installing map: HardwareMap?) throws {
         try requireHardwareAccess("adopt_hardware_snapshot")
         guard source == .mock, connection.isConnected, engine.learnTarget == nil,
               motionSafety == nil || motionSafety?.status == .disconnected else { throw HardwareSnapshotError.invalid }
         var candidate = engine
         _ = candidate.clearDisplayFeedback(at: now())
-        candidate.replaceHardwareMap(hardwareMap)
+        try map?.validate()
+        candidate.replaceHardwareMap(map ?? hardwareMap)
         try candidate.adoptHardwareSnapshot(messages)
+        if let map, map != hardwareMap {
+            try saveHardwareMap(map)
+            hardwareMap = map
+        }
         clearFeedbackQueue()
         engine = candidate
         source = .hardware

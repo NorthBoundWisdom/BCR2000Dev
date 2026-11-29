@@ -34,6 +34,17 @@ protocol ConsolePresetReadPort: AnyObject {
     func installVerifiedMap(_ map: HardwareMap) throws
 }
 
+extension ConsolePresetReadPort {
+    /// Also protect alignment/restore of the active golden working copy via the GUI and MCP.
+    func requireWritableWorkingCopy(_ dump: Data, names: BCRPresetNames, route: MIDIConnectionSnapshot) throws {
+        let unnamedGolden = names.temporaryName == nil && names.memory.first?.trimmingCharacters(in: .whitespaces) == ""
+        guard unnamedGolden || names.candidates.contains(1) else { return }
+        if let evidence = presetNumberEvidence, evidence.number != 1,
+           try evidence.matches(dump, names: names, on: route) { return }
+        throw PresetOperationError("P1 是只读基准。请先进入已确认编号的工作预设。")
+    }
+}
+
 @MainActor
 final class ConsolePresetWork: ObservableObject, ConsoleDeviceOwner, ConsolePresetReadPort,
     ConsoleConnectionPresetPort
@@ -123,7 +134,7 @@ final class ConsolePresetWork: ObservableObject, ConsoleDeviceOwner, ConsolePres
 
     var canAlignPreset: Bool {
         canConfigureMIDI && midi.supportsStartupConfiguration && source == .hardware && connection.isConnected
-            && !isLearning && !connectingHardware && presetAlignment?.phase.isBusy != true
+            && !isLearning && !connectingHardware && !gate.managingSlots && presetAlignment?.phase.isBusy != true
             && pendingPresetRestore == nil
     }
 
@@ -222,7 +233,19 @@ final class ConsolePresetWork: ObservableObject, ConsoleDeviceOwner, ConsolePres
         if !Task.isCancelled, let input { checkPresetAfterUnmappedInput(input) }
     }
 
+    func didActivateSlot(_ number: Int, dump: Data, names: BCRPresetNames, route: MIDIConnectionSnapshot) throws {
+        acceptDisplayNames(names, route: route)
+        updateDisplayProfile(from: dump)
+        if names.temporaryName == nil {
+            // An acknowledged recall plus matching readback proves the slot for this transaction.
+            setDisplayPreset(number)
+        } else {
+            try rememberPresetNumber(number, dump: dump, names: names, route: route, uniquenessProven: false)
+        }
+    }
+
     func refreshDisplayFromDevice() {
+        guard !gate.managingSlots else { return }
         do { try session.requireHardwareAccess("gui_preset") } catch { report(error); return }
         guard canConfigureMIDI, midi.supportsStartupConfiguration, source == .hardware, connection.isConnected,
               presetAlignment?.phase.isBusy != true, pendingPresetRestore == nil else { return }
@@ -565,6 +588,7 @@ final class ConsolePresetWork: ObservableObject, ConsoleDeviceOwner, ConsolePres
                 else {
                     throw PresetOperationError("预览后设备预设已改变，请重新读取。")
                 }
+                try self.requireWritableWorkingCopy(current, names: names, route: route)
                 guard self.session.learnedHardwareMap == previousMap else {
                     throw PresetOperationError("写入期间硬件映射已改变，未覆盖后续学习结果。")
                 }
@@ -676,7 +700,7 @@ final class ConsolePresetWork: ObservableObject, ConsoleDeviceOwner, ConsolePres
     }
 
     func dismissPresetAlignment() {
-        guard presetAlignment?.phase.isBusy != true else { return }
+        guard !gate.managingSlots, presetAlignment?.phase.isBusy != true else { return }
         alignmentTask?.cancel(); alignmentTask = nil; alignmentTaskID = nil; alignmentRoute = nil
         gate.clear(); recovery?.clearPendingContext()
         presetAlignment = nil

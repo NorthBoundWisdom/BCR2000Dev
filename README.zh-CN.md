@@ -167,6 +167,8 @@ macOS 系统菜单、文件面板、系统对话框按钮和系统错误描述�
    - 实体按键的业务功能默认不启用，需在预览中或检查器里逐键明确启用。
    - 预设读写期间，MCP 与界面的设备源切换都会被拒绝。
 
+6. **预设管理**：读取 P1 作为只读基准，选未学习的工作槽复制或导入单预设 `.syx`。确认后写入实机并回读，成功后进入目标预设。[槽位管理与导出](docs/hardware/preset-development.md#预设管理)
+
 学到的映射保存在 `~/Library/Application Support/BCRAgentConsole/hardware-map.json`，不进入仓库；
 预设备份在同目录 `Backups/`，可从设备菜单打开。
 

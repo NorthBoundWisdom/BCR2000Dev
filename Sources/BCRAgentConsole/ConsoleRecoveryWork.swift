@@ -97,7 +97,7 @@ final class ConsoleRecoveryWork: ObservableObject, ConsoleDeviceOwner, ConsoleCo
         guard canConfigureMIDI, midi.supportsStartupConfiguration else { return "当前设备不支持预设读写。" }
         guard source == .hardware, connection.isConnected else { return "请先在实体模式下连接原设备。" }
         guard !isLearning, !connectingHardware else { return "请先结束学习或连接操作。" }
-        guard presetAlignment?.phase.isBusy != true,
+        guard !gate.managingSlots, presetAlignment?.phase.isBusy != true,
               pendingPresetRestore == nil else { return "请先结束当前预设操作。" }
         guard let savedRoute = point.route, point.expectedPreset != nil, point.expectedHardwareMap != nil,
               point.backupDigest != nil,
@@ -146,6 +146,7 @@ final class ConsoleRecoveryWork: ObservableObject, ConsoleDeviceOwner, ConsoleCo
                 }
                 let current = try await self.withDisplayTransfer { try await self.midi.readCurrentPreset() }
                 try self.requirePresetRoute(route)
+                try self.preset.requireWritableWorkingCopy(current, names: names, route: route)
                 guard try self.matchesRestoreContext(current, point: point, backup: dump) else {
                     throw PresetOperationError("当前预设已改变，不能自动恢复旧备份。")
                 }
@@ -184,6 +185,7 @@ final class ConsoleRecoveryWork: ObservableObject, ConsoleDeviceOwner, ConsoleCo
                 }
                 let current = try await self.withDisplayTransfer { try await self.midi.readCurrentPreset() }
                 try self.requirePresetRoute(context.route)
+                try self.preset.requireWritableWorkingCopy(current, names: names, route: context.route)
                 guard try self.matchesRestoreContext(current, point: context.point, backup: context.dump) else {
                     throw PresetOperationError("当前预设已改变，不能自动恢复旧备份。")
                 }

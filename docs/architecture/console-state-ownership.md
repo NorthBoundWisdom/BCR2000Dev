@@ -8,6 +8,7 @@ The macOS 14+ console uses Swift 6, SwiftUI and CoreMIDI. The MIDI adapter decod
 | --- | --- |
 | Existing `SurfaceSession`, `ProviderApplication`, `BCRPluginRuntime` | The only canonical surface values, provider/plugin state and runtime epoch/clock. |
 | `ConsoleConnectionWork` | Endpoint selection/repair; MIDI initialization, offer and connection Tasks; prompts, declined route, startup nonce/route, observed hardware group and starting/connecting flags. |
+| `ConsolePresetBank` | P1–P32 learned-slot files, single-preset import/export and the exclusive recall/store/readback transaction. The session adopts the verified slot mapping and encoder snapshot together. |
 | `ConsolePresetWork` | Display read Task/nonce, display profile/name/number evidence, pending number confirmation; alignment Task/nonce/route, dump, preview route/map/configuration, options and the one alignment phase. |
 | `ConsoleRecoveryWork` | Restore Task/nonce/route and pending confirmation context; read-only preflight, explicit confirmation, write/readback and restore orchestration. Uses `ConsolePresetReadPort` for the existing read/evidence path; it does not implement another one. |
 | `ConsoleRecoveryStore` | The existing bounded restore history, durable restore-point file, protected backups, digest/content validation and map archive directory. Preset and recovery share this store. |

@@ -17,6 +17,7 @@ python3 configs/macos_workflow.py build
 
 ```bash
 python3 tools/mcp_integration.py --connection-fixture --script tools/verify_connection_ui.py
+python3 tools/mcp_integration.py --offscreen --connection-fixture --script tools/verify_preset_bank_ui.py
 python3 tools/mcp_integration.py --language en --configuration-write --script tools/verify_builtin_names_ui.py
 python3 tools/mcp_integration.py --offscreen --configuration-write --script tools/verify_language_ui.py
 python3 tools/mcp_integration.py --configuration-write --script tools/verify_configuration_ui.py

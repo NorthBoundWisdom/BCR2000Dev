@@ -190,6 +190,8 @@ Preset backups live in `Backups/` under the same directory, accessible from the 
 > On some Macs, the BCR2000 USB OUT pipe needs a DriverKit compatibility fix for bidirectional operation. CI packages contain only the main app and
 > **neither include nor automatically install this fix**. See [Build, package, and release](#build-package-and-release).
 
+**Preset Manager** in the surface header shows all 32 slots. Read P1 as the protected reference, then select an unlearned working slot to copy or import a single-preset `.syx` file. Confirming stores the preset on the device. The console enters it after verifying the stored definition, active working copy and encoder snapshot. You can export to a path of your choice. [Preset management](docs/hardware/preset-development.md#预设管理)
+
 ## Features
 
 ### Parameters, stepping, and bulk assignment

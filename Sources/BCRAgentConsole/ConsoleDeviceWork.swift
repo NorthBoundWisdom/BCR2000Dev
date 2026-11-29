@@ -25,6 +25,7 @@ final class ConsoleDeviceWork: ObservableObject {
     let runtimeMode: ConsoleRuntimeMode
     let guiVirtualSurface: GUIVirtualSurfaceController?
     let connectionWork: ConsoleConnectionWork
+    let presetBank: ConsolePresetBank
     let presetWork: ConsolePresetWork
     let recoveryWork: ConsoleRecoveryWork
     let buttonFeedbackWork: ConsoleButtonFeedbackWork
@@ -149,7 +150,7 @@ final class ConsoleDeviceWork: ObservableObject {
     }
 
     var backgroundTasks: [Task<Void, Never>] {
-        connectionWork.backgroundTasks + presetWork.backgroundTasks +
+        [presetBank.task].compactMap { $0 } + connectionWork.backgroundTasks + presetWork.backgroundTasks +
             [recoveryWork.restoreTask, presentation.uiPublishTask].compactMap { $0 }
     }
 
@@ -312,6 +313,13 @@ final class ConsoleDeviceWork: ObservableObject {
         let surfaceIntents = ConsoleSurfaceIntents(context: context, configurationFile: configurationFile,
                                                    migratedHardwareMap: migratedHardwareMap,
                                                    migratedConfiguration: migratedConfiguration)
+        let bank = ConsolePresetBank(context: context, preset: presetWork, directory: supportDirectory)
+        bank.connectionBusy = { [weak connectionWork, weak recoveryWork] in
+            connectionWork?.connectingHardware == true || connectionWork?.startingMIDI == true ||
+                connectionWork?.pendingHardwareConnection != nil || recoveryWork?.restoreTask != nil
+        }
+        connectionWork.bankPresented = { [weak bank] in bank?.isPresented == true }
+        self.presetBank = bank
         self.presetWork = presetWork; self.recoveryWork = recoveryWork
         self.connectionWork = connectionWork; self.buttonFeedbackWork = buttonFeedbackWork
         self.surfaceIntents = surfaceIntents
@@ -411,10 +419,16 @@ final class ConsoleDeviceWork: ObservableObject {
         }
         ui.isStartingMIDI = { [weak self] in self?.startingMIDI ?? false }
         ui.selectGroup = { [weak self] in self?.selectGroup($0) }
-        ownerUpdates = [ui.objectWillChange, connectionWork.objectWillChange, presetWork.objectWillChange,
-                        recoveryWork.objectWillChange, recoveryStore.objectWillChange,
-                        buttonFeedbackWork.objectWillChange]
-            .map { publisher in publisher.sink { [weak self] _ in self?.objectWillChange.send() } }
+        ownerUpdates = [
+            bank.objectWillChange,
+            ui.objectWillChange,
+            connectionWork.objectWillChange,
+            presetWork.objectWillChange,
+            recoveryWork.objectWillChange,
+            recoveryStore.objectWillChange,
+            buttonFeedbackWork.objectWillChange
+        ]
+        .map { publisher in publisher.sink { [weak self] _ in self?.objectWillChange.send() } }
         session.onChange = { [weak self] in
             guard let self else { return }
             self.presetWork.validateConnectionWork()
@@ -641,6 +655,7 @@ final class ConsoleDeviceWork: ObservableObject {
             if notice?.level != .error, let warning = configuration
                 .pageNavigationWarning { notice = ConsoleNotice(level: .warning, text: warning) }
         case let .sourceChanged(source):
+            connectionWork.clearObservedGroup()
             // The session may leave hardware on its own (e.g. route loss); no held press survives that.
             clearHardwarePresses()
             if source == .hardware { presetWork.refreshDisplayFromDevice() }

@@ -55,10 +55,7 @@ public enum BCRPresetAlignment {
 
         /// BCL frames for the device, one acknowledged line each.
         public func frames(device: UInt8 = 0x7F) -> [[UInt8]] {
-            lines.enumerated().map { index, line in
-                [0xF0, 0, 0x20, 0x32, device, 0x15, 0x20, UInt8(index >> 7), UInt8(index & 127)]
-                    + Array(line.utf8) + [0xF7]
-            }
+            BCRMemoryPreset.frames(lines, device: device)
         }
     }
 

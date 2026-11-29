@@ -41,6 +41,9 @@ struct ContentView: View {
         // The header's first row occupies the title strip instead of leaving it empty.
         .ignoresSafeArea(.container, edges: .top)
         .preferredColorScheme(.dark)
+        .offscreenSafeSheet(id: "presetBank", isPresented: Binding(
+            get: { model.presetBank.isPresented }, set: { if !$0 { model.presetBank.close() } }
+        )) { PresetBankSheet(model: model) }
         .offscreenSafeSheet(
             id: "presetAlignment",
             isPresented: Binding(get: { model.presetAlignment != nil }, set: { shown in

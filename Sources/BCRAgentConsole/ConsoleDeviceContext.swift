@@ -64,7 +64,9 @@ extension ConsoleDeviceOwner {
 final class ConsolePresetOperationGate {
     private(set) var id: UUID?
     private(set) var route: MIDIConnectionSnapshot?
-    func begin(route: MIDIConnectionSnapshot) -> UUID {
+    private(set) var managingSlots = false
+    func begin(route: MIDIConnectionSnapshot, managingSlots: Bool = false) -> UUID {
+        self.managingSlots = managingSlots
         let id = UUID()
         self.id = id; self.route = route
         return id
@@ -74,5 +76,5 @@ final class ConsolePresetOperationGate {
         if self.id == id { clear() }
     }
 
-    func clear() { id = nil; route = nil }
+    func clear() { id = nil; route = nil; managingSlots = false }
 }

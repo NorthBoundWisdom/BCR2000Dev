@@ -195,6 +195,12 @@ struct SurfacePanelView: View {
                 .padding(.vertical, m(3))
                 .foregroundStyle(model.source == .mock ? Theme.parameter : Theme.selection)
                 .background((model.source == .mock ? Theme.parameter : Theme.selection).opacity(0.14), in: Capsule())
+            Button { model.presetBank.open() } label: {
+                Label(L10n.text("预设管理"), systemImage: "square.grid.4x3.fill")
+                    .font(m.font(10, weight: .medium))
+            }
+            .buttonStyle(.borderless)
+            .accessibilityIdentifier("preset.bank.open")
             if model.source == .hardware {
                 OffscreenSafeMenu(id: "devicePresetMenu") {
                     Button {
