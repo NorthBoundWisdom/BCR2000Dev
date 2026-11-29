@@ -4,10 +4,10 @@
 连接/对齐中英文原生假设备验收已通过，入口见 [UI 验收](docs/UI_ACCEPTANCE.md)。
 A–E 本轮现场路径已通过（E 仅本次按键样本）；C3 上轮视觉未通过，17→127 大幅重测及恢复后用户明确确认通过。
 2026-11-14 F（含启用按键、锁图标往返）与 G 在 ethanmacair 实机通过，结果与修复见
-[实机记录 G7](docs/HARDWARE_VALIDATION.md#g7-b-组实机验收2026-11-14ethanmacair新驱动)；只剩“仍需实测确定”各项。
+[实机验收范围](docs/HARDWARE_VALIDATION.md)；只剩“仍需实测确定”各项。
 2026-11-13 设备已接回本机；Port 1 身份、108 条 CC 快照及 554 帧临时预设只读回读通过，尚未完成以下现场步骤。
 2026-11-13 夜 ethanmacair 已装好描述覆盖驱动（OUT 包长 4 → 8），设备在该机双向通讯；该机端点名为 `BCR2000`，
-自动端口可直接连接。驱动实测见 [DRIVERKIT_USB_PROOF](docs/DRIVERKIT_USB_PROOF.md#第二台-macethanmacair2026-11-13-夜--2026-11-14)。
+自动端口可直接连接。驱动实测见 [DRIVERKIT_USB_PROOF](docs/DRIVERKIT_USB_PROOF.md#开发签署与复核)。
 此前“OUT 包长 4、身份无回复、驱动未安装”是该机已过时的历史状态。
 结果记入 [实机记录](docs/HARDWARE_VALIDATION.md) 后删除本文件。
 

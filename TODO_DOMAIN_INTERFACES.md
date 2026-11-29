@@ -7,8 +7,7 @@
 - **第二部分（BCR Agent 已接入）**：共享包合同和 Agent 已实现，BCR B0–B6 已审查通过，B7完成单runtime与新远程工具接线。
   XTouch已接入，跨宿主M1参考序列/同SHA软件验证通过，M2/M3软件实现完成，远端发布与实机仍未完成。工作区总指导是决定与排期的权威。
 
-范围决定见 [ADR 0001](docs/adr/0001-provider-domain-boundaries.md)，能力盘点见
-[供应方能力盘点](docs/provider-capability-inventory.md)，既有待办与实机记录见 [TODO.md](TODO.md)、
+范围决定见 [ADR 0001](docs/adr/0001-provider-domain-boundaries.md)，既有待办与实机记录见 [TODO.md](TODO.md)、
 [ROADMAP.md](ROADMAP.md)。
 
 编号：第一部分使用 G / DM / I / C / RB / V / A / M；第二部分使用 D/U（工作区已定事项/用户待办）、S（阶段任务）、X（验收）。
@@ -18,8 +17,7 @@
 
 # 第一部分：供应方接口与领域隔离（已交付）
 
-各项的完整要求见 git 历史中本文件的上一版本；适用范围、验证数量和证据定位见
-[验收记录](docs/PROVIDER_ACCEPTANCE.md)，合同见 [Provider API 1.0](docs/PROVIDER_API.md)，
+各项的历史验收结果可从 Git 查阅。现行合同见 [Provider API 1.0](docs/PROVIDER_API.md)，
 发布件接线见 [Quickstart](docs/PROVIDER_QUICKSTART.md)。
 
 ## 仍然有效的约束

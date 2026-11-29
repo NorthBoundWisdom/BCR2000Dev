@@ -1,15 +1,10 @@
 # BCR2000 Agent Console 开发 TODO
 
 > 工作区统一后续排期见 `AstroController/TODO.md`（工作区文件）。阶段目标与验收标准见 [ROADMAP.md](ROADMAP.md)，开发与提交规范见 [CONTRIBUTING.md](CONTRIBUTING.md)。
-> 本文只保留未完成事项；已完成事项见 git 历史与 `docs/` 下的交接、实测记录。
+> 本文只保留未完成事项；已完成事项见 Git 历史。
 
 通用领域隔离与外部设备/模拟器供应方接口的新增需求见 [领域与接口 TODO](TODO_DOMAIN_INTERFACES.md)。
 该文档保留已交付的设计与验收依据；共享插件迁移已完成，剩余工作不自动启动。
-
-测试性能后续（2026-11-15）：P0–P4 后增加原生 XCTest 批量 runner，695 例，原生合计 20.569 s；
-默认并行墙钟中位数 8.6 s、1 worker 墙钟 24.7 s，实际 workflow 达到原始 23.6 s 基线减半目标。
-原 SwiftPM 逐例入口保留审计；其计时仍包含逐例进程启动，不能与原生时间混淆。P5 已完成：SurfacePlugins 测试替身关闭热点优化，XTouch 测量后不改；
-详见 [测量与验证记录](docs/testing/test-performance.md)。
 
 状态（截至 2026-11-13）：
 
@@ -76,7 +71,7 @@ App 与工具只发送只读查询 SysEx，不改写设备 Preset，不回放备
   检查冲突拒绝与自动前进；56 个旋钮位置逐个人工转动核对方向与映射。
 - [ ] HW2 反馈与回显：测量收到反馈后是否回显及延迟，决定 `echoWindow` 是否保留 180 ms；
   （2026-11-14：按键灯反馈约 250 条无一回显，按键已不做回显判定；旋钮五值回读回显候选 0，窗口暂保留待更多样本。
-  按键灯只有亮灭、64 起亮，见实机记录 G7。）
+  按键灯只有亮灭、64 起亮，见实机验收范围。）
   按键 toggle / momentary 的发送值与本地 LED；LED 环显示模式对 7-bit 值的呈现；
   非当前编码器组收到反馈后切回是否显示新值（视觉确认）。
 - [ ] HW3 编码器模式与精度：Relative 1/2 方向、中性码、幅度/加速度、回显；
@@ -109,7 +104,7 @@ App 与工具只发送只读查询 SysEx，不改写设备 Preset，不回放备
 D3 软件部分、D4、P0-S4/P0-S5、页面/层/宏、配置库、WebSocket/ROS 2 rosbridge、
 MCP Agent/设备控制工具与 stdio 桥接均已实现并通过非硬件回归。
 已实现并提交未绑定控件学习/停止、配置写权限关闭与程序化凭据管道启动。
-详细范围、测试入口与限制见 [非硬件验收](docs/OFFLINE_ACCEPTANCE.md)、[Codex](docs/CODEX.md)、
+详细范围、测试入口与限制见 [原生 UI 验收](docs/UI_ACCEPTANCE.md)、[Codex](docs/CODEX.md)、
 [网络输出](docs/NETWORK_OUTPUT.md)、[MCP](docs/MCP.md)。
 30 分钟 JSONL soak 已通过：墙钟 1800.091 秒、264,873 个 Turn、八个槽位，无分叉/失败。
 
@@ -123,7 +118,7 @@ MCP Agent/设备控制工具与 stdio 桥接均已实现并通过非硬件回归
 流程见 [PACKAGING.md](docs/PACKAGING.md)、[TAG_RELEASE_SETUP.md](docs/TAG_RELEASE_SETUP.md)。
 
 开发 profile 已按用户授权取得并完成签署验证；到期日及升级/重装后的身份、快照、五值回读和灯环
-复核步骤见 [DriverKit 维护](docs/DRIVERKIT_USB_PROOF.md#开发签署维护2026-11-11-更新)。实际 USB 重验仍属 R1。
+复核步骤见 [DriverKit 维护](docs/DRIVERKIT_USB_PROOF.md#开发签署与复核)。实际 USB 重验仍属 R1。
 
 - [ ] macOS 14 真机安装验收（ad-hoc 主程序包）。
 - 以下项在恢复正式分发后进行：

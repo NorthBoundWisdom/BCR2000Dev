@@ -1,8 +1,7 @@
 # BCR Console 后续开发计划
 
 > 更新：2026-11-13。本文是阶段目标与验收标准；可勾选的细项在 [TODO.md](TODO.md)，
-> 开发规范见 [CONTRIBUTING.md](CONTRIBUTING.md)。无真机阶段的历史任务说明见
-> [封存开发任务](docs/archive/DEV_PROMPT.md)（WP1–WP7，不作为当前待办）。
+> 开发规范见 [CONTRIBUTING.md](CONTRIBUTING.md)。
 
 > R2–R6/R8 的软件实现与历史阶段验收说明保留在下文；当前执行清单以 [TODO.md](TODO.md) 和 工作区根目录的 `AstroController/TODO.md` 为准，不重复启动已交付阶段。
 
@@ -16,15 +15,6 @@ BCR/XTouch已以同一固定commit装配Agent/参考模拟器/输出安全门/�
 共享七态/注入时间/注册表，控制台引擎与硬件适配各自保留。跨宿主M1同参考序列和M2/M3软件验收通过，
 BCR旧配置与Provider1.0保持兼容；正式发布/硬件仍按独立边界处理。
 共享依赖锁定提交已推送；Config 获取并编译 `build/seed` 依赖，Build 构建主应用。正式版本发布另行授权；详见 [共享插件接入](docs/SHARED_PLUGINS.md)。
-
-## 测试性能（2026-11-15）
-
-P0–P4 已本地验证：注入时间、保持默认 UI 节奏、缓存不可变合同/工具声明与 journal formatter，
-695 例，原生用例合计从 65.686 s 降至约 20.6 s。后续批量 XCTest runner 保留发现清单的逐例完整性校验，
-默认并行墙钟三遍为 9.8/8.6/8.4 s，1 worker 墙钟 24.7 s；实际 workflow 已达到减半与串行 30 s 目标。
-原 SwiftPM 逐例入口保留审计，直接运行该旧命令仍有逐例启动开销。P5 完成：SurfacePlugins Python
-从 94 例约 13 s 优化至 97 例约 1.25 s，XTouch 已测量并保持原测试性质、不改。
-完整口径、例外与稳定性见 [测试性能记录](docs/testing/test-performance.md)。
 
 ## 当前基线
 
@@ -96,7 +86,7 @@ R5 的安全门同时约束硬件、滑块和 MCP 三种来源的写入。
 
 ## R1 实机闭环验证（P0）
 
-Relative／NRPN 和非当前组灯环的验收样本见 [BCR2000 预设开发与兼容性](docs/BCR_PRESET_DEVELOPMENT.md)。
+Relative／NRPN 和非当前组灯环的验收样本见 [BCR2000 预设开发与兼容性](docs/hardware/BCR_PRESET_DEVELOPMENT.md)。
 
 1. 在实体模式下逐区学习全部 108 个控件，记录当前 Preset 的实际消息（CC / Note、通道）。
 2. 测量并记录 BCR2000 在 U-1 下的行为：

@@ -1,5 +1,7 @@
 # BCR2000 预设开发与兼容性
 
+每个旋钮可以单独设置灯环。顶部编码器组与下方三排支持的图案不同，选型和零值行为见[旋钮灯环模式](LED_RING_MODES.md)。
+
 ## 检查第三方预设
 
 ```sh
@@ -35,6 +37,6 @@ swift run --build-path build/swiftpm BCRProfileTool --inspect-preset /path/to/pr
 
 ## 软件页、设备状态和固件资料
 
-- Ableton 的八轨窗口可用现有 **页面与宏**实现同类布局。每页让相同的八个已学旋钮控制不同参数，并指定可返回基础页的导航键。切页时核对原页参数值、当前页的 LED 反馈和同一份 Quick Learn 映射。实体顶部编码器组是设备状态，现有 Port 1 实测见[启动数值回读与分组协议核对](HARDWARE_VALIDATION.md#启动数值回读与分组协议核对2026-11-12)。 [.egroups 协议 §13.4](https://mountainutilities.eu/system/files/download/BC-MIDI-Implementation-1.2.9.pdf) · [BCR2000plus](https://github.com/widdly/BCR2000plus)
-- 对接有订阅期限的 OSC 设备时，在设备适配层续订状态通知，连接建立或状态失效后重新请求全量状态。用进程 epoch、序号和 I/O 接收单调时间核对新鲜度。本地 OSC 回环测试覆盖对端重启、旧 epoch 迟到、重复及倒序状态包，以及从新实际值重新使能。XR18 使用 `/xremote` 续订，是设备自己的协议。 [桥接实现](https://github.com/ClaudioGranatiero/OSC2MidiBridge/blob/master/Osc2MidiBridge.py#L562) · [本地 OSC 协议](OSC.md)
-- 替代固件开发套件记录了启动流程、面板 I/O 及通过 DIN MIDI 使用救援模式的路径。排查 macOS USB 输出时，有同一原厂固件在主机端描述修复前后的测量可比对。 [TheKikGen/BCR2000-dev](https://github.com/TheKikGen/BCR2000-dev) · [原始开发套件](https://willem.engen.nl/projects/bc2000-dev/) · [本地 DriverKit 实测](DRIVERKIT_USB_PROOF.md)
+- Ableton 的八轨窗口可用现有 **页面与宏**实现同类布局。每页让相同的八个已学旋钮控制不同参数，并指定可返回基础页的导航键。切页时核对原页参数值、当前页的 LED 反馈和同一份 Quick Learn 映射。实体顶部编码器组是设备状态，现有 Port 1 实测见[启动数值回读与分组协议核对](../HARDWARE_VALIDATION.md#编码器组与预设)。 [.egroups 协议 §13.4](https://mountainutilities.eu/system/files/download/BC-MIDI-Implementation-1.2.9.pdf) · [BCR2000plus](https://github.com/widdly/BCR2000plus)
+- 对接有订阅期限的 OSC 设备时，在设备适配层续订状态通知，连接建立或状态失效后重新请求全量状态。用进程 epoch、序号和 I/O 接收单调时间核对新鲜度。本地 OSC 回环测试覆盖对端重启、旧 epoch 迟到、重复及倒序状态包，以及从新实际值重新使能。XR18 使用 `/xremote` 续订，是设备自己的协议。 [桥接实现](https://github.com/ClaudioGranatiero/OSC2MidiBridge/blob/master/Osc2MidiBridge.py#L562) · [本地 OSC 协议](../OSC.md)
+- 替代固件开发套件记录了启动流程、面板 I/O 及通过 DIN MIDI 使用救援模式的路径。排查 macOS USB 输出时，有同一原厂固件在主机端描述修复前后的测量可比对。 [TheKikGen/BCR2000-dev](https://github.com/TheKikGen/BCR2000-dev) · [原始开发套件](https://willem.engen.nl/projects/bc2000-dev/) · [本地 DriverKit 实测](../DRIVERKIT_USB_PROOF.md)

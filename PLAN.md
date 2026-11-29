@@ -499,7 +499,7 @@ App 逐行写入约 60 ms/行（554 行约 35 s），而只读工具测得设备
 
 G7 期间 `console_events` 的 256 条环形缓冲在高速转动时被覆盖，临时轮询脚本丢事件。提供入库工具
 `tools/record_console_events.py`：按 generation 续读、App 重启后自动切换、缺口（`dropped`）明确写入输出；
-若已有 SSE 事件流可用则优先用流。只读，不改 App 行为；文档写入 `docs/MCP.md` 或 `docs/OFFLINE_ACCEPTANCE.md`。
+若已有 SSE 事件流可用则优先用流。只读，不改 App 行为；文档写入 `docs/MCP.md`。
 
 ### I3 无界面服务的端口选择（只写方案，不实现）
 

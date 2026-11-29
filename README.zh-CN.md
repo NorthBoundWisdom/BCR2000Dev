@@ -259,7 +259,7 @@ GUI 通过 `--robot-sim` / `--chassis-sim` 显式启用，默认不开启。
 
 ### 实机诊断
 
-- 无第三方依赖的 Windows / macOS Python 灯环测试，自动学习实际 CC：见 [MIDI 诊断](docs/MIDI_DIAGNOSTICS.md)。
+- 无第三方依赖的 Windows / macOS Python 灯环测试，自动学习实际 CC：见 [MIDI 诊断](docs/hardware/MIDI_DIAGNOSTICS.md)。
 - 远程接线、只读预检、自动读回矩阵和 GUI 会话入口：见 [Mac 远程测试计划](docs/MAC_REMOTE_TEST_PLAN.md)；
   `tools/package_macos_diagnostics.py` 生成带校验清单的诊断包，默认不写实体 CC。
 
@@ -278,7 +278,7 @@ GUI 通过 `--robot-sim` / `--chassis-sim` 显式启用，默认不开启。
 - Agent、参考模拟器、输出安全门和示例数据来自锁定的 `SurfacePlugins`，与 XTouchCompactDev 共用同一提交；控制台引擎与硬件适配各自保留。
 - `SurfaceSession` 统一执行效果、设备路由、学习、反馈丢弃计数与 MIDI 日志；`SurfaceDevice` 分别由 Mock 与 CoreMIDI 适配器实现，会话测试使用假设备。
 
-分层设计见 [控制器映射与反馈](docs/CONTROL_MAP.md) 与 [开发设计](docs/DEVELOPMENT_DESIGN.md)。
+分层设计见 [控制器映射与反馈](docs/CONTROL_MAP.md) 与 [领域边界](docs/adr/0001-provider-domain-boundaries.md)。
 
 ## 构建、打包与发布
 
@@ -322,29 +322,13 @@ git diff --check
 提交约定见 [开发规范](CONTRIBUTING.md)；隔离实例的交互验收与离屏模式限制见 [原生 UI 验收](docs/UI_ACCEPTANCE.md)。
 软件测试与假设备验收都不代替实机资格。
 
+Foundation 领域和 Provider 路由也有 Linux 测试入口，见[可移植测试命令](docs/testing/linux-targets.md)。
+
 ## 文档
 
-| 主题 | 文档 |
-| --- | --- |
-| 计划与待办 | [TODO](TODO.md) · [后续规划](PLAN.md) · [路线图](ROADMAP.md) · [领域与接口 TODO](TODO_DOMAIN_INTERFACES.md) |
-| 架构与设计 | [开发设计](docs/DEVELOPMENT_DESIGN.md) · [控制器映射与反馈](docs/CONTROL_MAP.md) · [选型 ADR](docs/adr/001-native-swift-mvp.md) · [共享插件接入](docs/SHARED_PLUGINS.md) |
-| 接口 | [Provider 1.0](docs/PROVIDER_API.md) · [接线入口](docs/PROVIDER_QUICKSTART.md) · [Schema](Schemas/Provider/1.0/provider.schema.json) · [MCP](docs/MCP.md) · [surface_ 工具](docs/SHARED_REMOTE_TOOLS.md) · [Surface 模拟](docs/SURFACE_SIMULATION.md) · [Codex](docs/CODEX.md) · [OSC](docs/OSC.md) · [网络输出](docs/NETWORK_OUTPUT.md) |
-| 实机与诊断 | [实机验证记录](docs/HARDWARE_VALIDATION.md) · [连接实测清单](HARDWARE_CONNECT_TEST.md) · [MIDI 诊断](docs/MIDI_DIAGNOSTICS.md) · [DriverKit 验证](docs/DRIVERKIT_USB_PROOF.md) · [Mac 远程测试](docs/MAC_REMOTE_TEST_PLAN.md) |
-| 验收 | [原生 UI 验收](docs/UI_ACCEPTANCE.md) · [非硬件验收](docs/OFFLINE_ACCEPTANCE.md) · [Provider 验收](docs/PROVIDER_ACCEPTANCE.md) |
-| 构建与发布 | [打包、签名与 CI](docs/PACKAGING.md) · [Tag 发布](docs/TAG_RELEASE_SETUP.md) · [图标说明](assets/README.md) |
-| 协作 | [开发规范](CONTRIBUTING.md) · [Agent 指南](AGENTS.md) · [封存索引](docs/archive/README.md) |
+按任务查找指南，请从[文档目录](docs/README.md)进入。设置实机时可直接查看[控制映射](docs/CONTROL_MAP.md)和[旋钮灯环模式](docs/hardware/LED_RING_MODES.md)；对接客户端见 [Provider 快速开始](docs/PROVIDER_QUICKSTART.md)。
 
 ## 许可证
 
 本项目采用 [MIT 许可证](LICENSE)。第三方代码保留各自的版权与许可声明，见
 [vendored validator 说明](configs/_vendor/README.md)。
-
-## Linux 可移植部分
-
-纯 Foundation 值类型、领域状态、Provider 路由、历史/场景、录制证据、离线重播和输入覆盖在 Linux 有独立包目标；GUI、CoreMIDI、Network.framework 宿主仍仅支持 macOS。可移植目标的范围与本地验证命令见[目标审计](docs/testing/linux-targets.md)。
-
-宿主的可撤销动态授权、受信权威拒绝回滚与内部端点来源见
-[控制器写入边界](docs/controller-write-boundaries.md)。默认 Provider 1.0 线协议不变；这些软件证据不授予实体资格。
-
-受管 ControlSurfaceKit 值合同与设备适配逐字段映射见
-[ControlSurfaceKit 接入](docs/CONTROL_SURFACE_KIT.md)；连接与调度仍由本宿主原有实现持有。

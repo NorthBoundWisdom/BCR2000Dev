@@ -45,7 +45,7 @@ and the [hardware connection checklist](HARDWARE_CONNECT_TEST.md) for on-site pr
 | 🔁 **Bidirectional synchronization** | Software parameters are the source of truth: hardware input changes parameters, and parameters determine feedback. Sliders, knobs, and agent writes use the same pipeline. |
 | 🧪 **Works without hardware** | In Mock Device mode, the panel itself acts as simulated hardware. Drag knobs and press buttons to try the full workflow. |
 | 🔐 **Confirm synchronization before connecting** | With an existing mapping, choose to read hardware, write software values and connect, or defer connection. The device stays unchanged until confirmation. |
-| 🎓 **Learning and explicit preset alignment** | Learn individual controls or read existing mappings with bulk knob learning. Alignment backs up and previews changes before a confirmed temporary-preset write, verifies by readback, and reports the BCL line if the device rejects a write or times out. [Inspect preset banks and global MIDI timing offline.](docs/BCR_PRESET_DEVELOPMENT.md) |
+| 🎓 **Learning and explicit preset alignment** | Learn individual controls or read existing mappings with bulk knob learning. Alignment backs up and previews changes before a confirmed temporary-preset write, verifies by readback, and reports the BCL line if the device rejects a write or times out. [Inspect preset banks and global MIDI timing offline.](docs/hardware/BCR_PRESET_DEVELOPMENT.md) |
 | 🤖 **Agent slots and MCP** | Eight slots can be started or interrupted by physical buttons. Connect a local Codex backend, review approvals on the Agent page, or use the local MCP service to read and write parameters from any client. |
 
 ## Interface tour
@@ -263,9 +263,11 @@ The optional `surface_control_*` 1.3 contract provides stable Mock profiles, inp
 simulated events do not count as physical operation. See [Provider API](docs/PROVIDER_API.md), [integration quick start](docs/PROVIDER_QUICKSTART.md),
 [Surface simulation](docs/SURFACE_SIMULATION.md), and [ADR 0001](docs/adr/0001-provider-domain-boundaries.md).
 
+For the SDK status-panel demo, see [GUI virtual surface](docs/GUI_VIRTUAL_SURFACE.md). For separate operator and display credentials and their write budgets, see [surface clients](docs/SURFACE_CLIENTS.md).
+
 ### Hardware diagnostics
 
-- Dependency-free Windows / macOS Python LED ring tests that learn actual CCs automatically: see [MIDI diagnostics](docs/MIDI_DIAGNOSTICS.md).
+- Dependency-free Windows / macOS Python LED ring tests that learn actual CCs automatically: see [MIDI diagnostics](docs/hardware/MIDI_DIAGNOSTICS.md).
 - Remote connection, read-only preflight, automated readback matrices, and GUI sessions: see the [Mac remote test plan](docs/MAC_REMOTE_TEST_PLAN.md).
   `tools/package_macos_diagnostics.py` creates a diagnostic package with a checksum manifest; physical CC writes are disabled by default.
 
@@ -284,7 +286,7 @@ Physical controls → Learned hardware mapping → Function assignments → Para
 - Agents, reference simulators, output safety gates, and example data come from the locked `SurfacePlugins` package, shared at the same commit with XTouchCompactDev. Each host retains its own console engine and hardware adapters.
 - `SurfaceSession` handles effects, device routing, learning, dropped-feedback counts, and MIDI logging. `SurfaceDevice` is implemented by Mock and CoreMIDI adapters; session tests use fake devices.
 
-See [control mapping and feedback](docs/CONTROL_MAP.md) and [development design](docs/DEVELOPMENT_DESIGN.md) for the layered design.
+See [control mapping and feedback](docs/CONTROL_MAP.md) and [provider domain boundaries](docs/adr/0001-provider-domain-boundaries.md) for the layered design.
 
 ## Build, package, and release
 
@@ -318,8 +320,6 @@ python3 configs/check_domain_boundaries.py
 python3 configs/check_accessibility.py
 python3 -m unittest discover -s Tests/BuildWorkflowTests -v
 python3 configs/macos_workflow.py test     # Aggregate all test packages; any failure returns a nonzero exit code
-# Audit the retained SwiftPM per-case runner:
-# BCR_TEST_EXECUTION=case python3 configs/macos_workflow.py test
 python3 configs/macos_workflow.py build
 python3 configs/macos_workflow.py smoke
 python3 configs/codex_schema.py verify     # Run generate first after updating schemas
@@ -330,45 +330,13 @@ Development builds can use `--startup-smoke --render-ui` with `BCR_UI_SNAPSHOT_D
 See [contribution guidelines](CONTRIBUTING.md) for commit conventions and [native UI acceptance](docs/UI_ACCEPTANCE.md) for isolated interaction checks and offscreen-mode limitations.
 Software tests and fake-device acceptance do not replace physical hardware qualification.
 
+The Foundation-based targets also have a Linux test slice. See [portable test commands](docs/testing/linux-targets.md).
+
 ## Documentation
 
-| Topic | Documents |
-| --- | --- |
-| Plans and tasks | [TODO](TODO.md) · [Next steps](PLAN.md) · [Roadmap](ROADMAP.md) · [Domain and interface TODO](TODO_DOMAIN_INTERFACES.md) |
-| Architecture and design | [Development design](docs/DEVELOPMENT_DESIGN.md) · [Control mapping and feedback](docs/CONTROL_MAP.md) · [Technology ADR](docs/adr/001-native-swift-mvp.md) · [Shared plugin integration](docs/SHARED_PLUGINS.md) |
-| Interfaces | [Provider 1.0](docs/PROVIDER_API.md) · [Integration quick start](docs/PROVIDER_QUICKSTART.md) · [Schema](Schemas/Provider/1.0/provider.schema.json) · [MCP](docs/MCP.md) · [surface_ tools](docs/SHARED_REMOTE_TOOLS.md) · [Surface simulation](docs/SURFACE_SIMULATION.md) · [Codex](docs/CODEX.md) · [OSC](docs/OSC.md) · [Network output](docs/NETWORK_OUTPUT.md) |
-| Hardware and diagnostics | [Hardware validation](docs/HARDWARE_VALIDATION.md) · [Connection checklist](HARDWARE_CONNECT_TEST.md) · [MIDI diagnostics](docs/MIDI_DIAGNOSTICS.md) · [DriverKit validation](docs/DRIVERKIT_USB_PROOF.md) · [Mac remote testing](docs/MAC_REMOTE_TEST_PLAN.md) |
-| Acceptance | [Native UI acceptance](docs/UI_ACCEPTANCE.md) · [Offline acceptance](docs/OFFLINE_ACCEPTANCE.md) · [Provider acceptance](docs/PROVIDER_ACCEPTANCE.md) |
-| Build and release | [Packaging, signing, and CI](docs/PACKAGING.md) · [Tag releases](docs/TAG_RELEASE_SETUP.md) · [Icon notes](assets/README.md) |
-| Collaboration | [Contribution guidelines](CONTRIBUTING.md) · [Agent guide](AGENTS.md) · [Archive index](docs/archive/README.md) |
+Start with the [documentation index](docs/README.md). For device setup, see [control mapping](docs/CONTROL_MAP.md) and [encoder LED ring modes](docs/hardware/LED_RING_MODES.md). For integration, use the [Provider quick start](docs/PROVIDER_QUICKSTART.md).
 
 ## License
 
 This project uses the [MIT License](LICENSE). Third-party code retains its own copyright and license notices;
 see the [vendored validator notes](configs/_vendor/README.md).
-
-H 轮状态面板资料：交付包中的 `DISPLAY_TARGETS.md` / `display-targets.json` 由实际档案与映射生成，
-`STATUS_PANEL_BUDGET.md` 给出真实进程/假设备的显示预算。显式 `--display-write-limit 300` 可为显示凭据
-选择独立额度（范围 1..1000 请求/秒）；原三字段凭据不带该参数时完全保持原聚合额度及缺省 60/秒。
-它仍需要私有三角色管道，不授予显示权限或实体写入策略，也不是 USB MIDI 可靠速率资格。
-详见 [角色凭据](docs/SURFACE_CLIENTS.md) 与随包现场准备清单。
-
-状态面板演示已随共享 SDK 打包：`python3 -B -m surface_panel_demo`，映射名 `bcr`，
-以独立匿名 FD 接收显示凭据。它播放参考机械臂/底盘模拟器的合成实际值，只调用发现、快照和显示；
-正常结束、SIGINT 或失鲜会先熄灭新鲜灯，再把尝试写过的目标归静止。见交付包 `status-panel-demo.md`。
-共享 indicator 合同与 Mock 已支持按键灯；每个实体实例只按它所选的学习 map 声明反馈。
-未学习或 visualization-only 按钮没有可写灯声明；候选与离线 readiness 不授实机资格。
-检查该实例 discover/readiness 的原因，实体显示仍须 write 策略与 display 权限。
-普通 GUI 默认不开放这组可选合同工具。显式 `--gui-virtual-surface` 可让 SDK 显示演示直连
-实际图形应用的同一 Session，来源固定 simulation；见 [GUI 虚拟控制台](docs/GUI_VIRTUAL_SURFACE.md)。
-
-### Portable logic tests
-
-Foundation-based targets, provider routing, value history/scenes, capture evidence, offline replay and input coverage have a Linux package slice. Native GUI, CoreMIDI and Network.framework hosts remain macOS targets. See the scope and local verification commands in [the target audit and test inventory](docs/testing/linux-targets.md).
-
-Revocable host authorization, trusted authority rejection and internal endpoint evidence are documented in
-[controller write boundaries](docs/controller-write-boundaries.md). They preserve the default Provider 1.0
-wire contract and do not grant physical qualification.
-
-The managed ControlSurfaceKit value contract and device-adapter field map are documented in
-[ControlSurfaceKit integration](docs/CONTROL_SURFACE_KIT.md). The native lifecycle and scheduling owners remain in this host.

@@ -1,6 +1,6 @@
 # 共享远程工具与旧 Provider 兼容
 
-更新：2026-11-12。两宿主固定共享提交 `add3c2404e4d2dbe3f9d0861bbda01c013018669`。
+BCR 使用的共享插件版本见[仓库依赖锁](../configs/surface_plugins.lock.json)。
 准确 inputSchema/outputSchema 从各宿主 `tools/list` 发现，完整typed合同随共享依赖的
 `build/seed/SurfacePlugins/docs/remote-tools.md` 提供。所有新输出Schema为object，兼容当前和2025-11-25 MCP。
 
@@ -58,20 +58,12 @@ JSON/WebSocket/rosbridge使用Double，0.1可按Double原样输出。
 有gap则先重新读取快照，再将epoch与cursor重锚到该gap响应的epoch/latestSequence；快照期间新增事件仍可继续读取。
 事件只作状态变化通知，不把事件名当作待重放命令。
 
-## 可复核软件证据
-
-BCR最终408项Swift测试保留旧断言，包含同一owner/旧新API状态、时间桥、权限、Int.max精确解析、clock故障安全撤权，
-以及与XTouch相同Agent序列（start0、remote primary1、advance1.45/2/3.7、remote primary4拒绝）对独立共享注册表完全相符。
-当前Provider产物14组原黑盒通过。独立HTTP探针在native App发现8个新工具，在机器人/底盘headless产物发现24个，
-均通过2026-07-28和2025-11-25的raw对象Schema/授权/控制/trace与逐条分页验证。
+## 隔离 Mock 验证
 
 ```bash
 python3 configs/macos_workflow.py build
 python3 tools/mcp_integration.py --script tools/verify_shared_plugins.py
 ```
-
-这是隔离软件/Mock/参考模拟证据；真实硬件、C03/C05、真实执行器和人工GUI布局未验证。
-Root另用独立官方Linux容器验证共享103、XTouch Core/L10n84、manager11；共享SHA已推送；当前HEAD的远端CI及干净环境HTTPS获取需另核对。
 
 ## 发布前事件策略修正
 

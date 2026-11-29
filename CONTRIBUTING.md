@@ -81,9 +81,7 @@ git diff --check
 `BCR_TEST_WORKERS` 控制并发进程数，单个类留在同一进程。当前批量入口只接受 XCTest；
 未来引入 Swift Testing 时须显式扩展 runner，不能忽略未知发现项。
 
-审计时可用 `BCR_TEST_EXECUTION=case python3 configs/macos_workflow.py test` 运行保留的
-SwiftPM 逐例并行入口。两种模式均保留日志及 xunit；批量模式另外保存发现/分批清单和独立的
-用例、进程与墙钟耗时。计时源不同，不能把原生用例时间误标为 SwiftPM 逐例进程时间。
+批量 runner 在 `build/test-runs/` 保存测试清单、日志、xUnit 结果和批次耗时。
 
 改动 UI 时还需：
 

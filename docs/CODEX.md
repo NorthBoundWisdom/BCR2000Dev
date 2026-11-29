@@ -40,7 +40,6 @@ BCR_CODEX_SOAK_SECONDS=1800 swift test --build-path build/swiftpm --filter Codex
 
 本机真实 CLI 已另行完成只读握手、account/read 和 model/list；没有发起付费/远端推理任务。
 
-2026-11-11 长时间验收：1800.091 秒、264,873 个 Turn、八个槽位，0 失败。完整常规回归及边界见 OFFLINE_ACCEPTANCE.md。
 
 ## P0 审批修复（RV1–RV3）
 
