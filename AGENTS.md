@@ -26,7 +26,7 @@
 - UI-observed state is `@MainActor`; CoreMIDI callbacks perform only packet decoding and hand-off.
 - Keep classes `final`, dependencies explicit, and failures visible. Do not add silent fallbacks.
 - Any new state transition or MIDI message shape needs a focused unit test.
-- Keep secrets, absolute user paths, generated app bundles, MIDI captures, and local mappings out of git.
+- Keep secrets, absolute user paths, generated app bundles, MIDI captures, and local mappings out of git. The designated P1 reference preset and learned map live in `presets/p1-golden/`.
 - Develop and verify only in the `main` working tree: no branches, no `git worktree`, no extra clones
   (unless the user explicitly asks). After each verified change, commit with a Conventional Commit
   message and push to `origin/main`; never force-push `main`.

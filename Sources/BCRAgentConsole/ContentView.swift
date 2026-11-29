@@ -20,7 +20,17 @@ struct ContentView: View {
                     .padding(.horizontal, 18)
                     .padding(.bottom, 10)
             }
-            if let notice = model.notice {
+            if model.presetBank.busy, !model.presetBank.isPresented, let status = model.presetBank.status {
+                Text(L10n.text(status))
+                    .frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, 18)
+                    .accessibilityIdentifier("preset.follow.progress")
+            } else if model.displayBusy, !model.presetBank.isPresented {
+                Text(model.displayTransferOperation == .write ? L10n.text("软件 → 硬件：发送设备数据…")
+                    : L10n.text("硬件 → 软件：读取设备数据…"))
+                    .frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, 18)
+                    .accessibilityIdentifier("preset.transfer.direction")
+            }
+            if let notice = model.notice, notice.level == .error || (!model.displayBusy && !model.presetBank.busy) {
                 NoticeBanner(notice: notice, model: model)
                     .padding(.horizontal, 18)
                     .padding(.bottom, 10)

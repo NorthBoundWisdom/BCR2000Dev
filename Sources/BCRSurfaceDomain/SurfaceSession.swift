@@ -177,7 +177,11 @@ public final class SurfaceSession {
     }
 
     public func neutralCapabilities() throws -> DeviceCapabilities {
-        try BCRNeutralSurfaceProjection.capabilities(map: engine.hardwareMap, configuration: engine.configuration)
+        try BCRNeutralSurfaceProjection.capabilities(
+            map: engine.hardwareMap,
+            configuration: engine.configuration,
+            observeControlsOnly: engine.observesControlsOnly
+        )
     }
 
     public func removeParameterObserver(_ id: UUID) { parameterObservers[id] = nil }
@@ -238,8 +242,9 @@ public final class SurfaceSession {
         let connection = source == .mock ? mockDevice.connection : self.connection
         return try .start(sessionID: sessionID, applicationVersion: applicationVersion, source: source,
                           connection: connection, mappingFingerprint: ContentDigest.sha256(encoder.encode(map)),
-                          configuration: engine.configuration, hardwareMap: map,
-                          parameterValues: engine.parameterValues,
+                          configuration: engine.observesControlsOnly ? SurfaceConfiguration(name: "MIDI") : engine
+                              .configuration,
+                          hardwareMap: map, parameterValues: engine.observesControlsOnly ? [:] : engine.parameterValues,
                           at: now(),
                           monotonic: historyTime.now())
     }
@@ -544,13 +549,19 @@ public final class SurfaceSession {
         try adoptHardwareSnapshot(messages, installing: nil)
     }
 
-    public func adoptHardwareSnapshot(_ messages: [MIDIVoiceMessage], installing map: HardwareMap?) throws {
+    public func adoptHardwareSnapshot(
+        _ messages: [MIDIVoiceMessage],
+        installing map: HardwareMap?,
+        refreshButtonLEDs: Bool = true,
+        observeControlsOnly: Bool = false
+    ) throws {
         try requireHardwareAccess("adopt_hardware_snapshot")
         guard source == .mock, connection.isConnected, engine.learnTarget == nil,
               motionSafety == nil || motionSafety?.status == .disconnected else { throw HardwareSnapshotError.invalid }
         var candidate = engine
         _ = candidate.clearDisplayFeedback(at: now())
         try map?.validate()
+        candidate.setControlObservationOnly(observeControlsOnly)
         candidate.replaceHardwareMap(map ?? hardwareMap)
         try candidate.adoptHardwareSnapshot(messages)
         if let map, map != hardwareMap {
@@ -571,7 +582,16 @@ public final class SurfaceSession {
         onEvent?(.sourceChanged(.hardware))
         // Encoder values came from the device; button LEDs still show the software state, because
         // after a restart the device keeps lights for Agent states the software no longer has.
-        performLifecycleFeedback(engine.buttonFeedback(at: now()))
+        if refreshButtonLEDs { performLifecycleFeedback(engine.buttonFeedback(at: now())) }
+        publishChange()
+    }
+
+    public func setHardwareObservationOnly(_ enabled: Bool) {
+        guard source == .hardware, engine.observesControlsOnly != enabled else { return }
+        engine.setControlObservationOnly(enabled, keepingInputs: true)
+        noteMappingContextChanged()
+        clearFeedbackQueue()
+        invalidateInputEpoch("hardware_assignment_mode")
         publishChange()
     }
 
@@ -582,6 +602,7 @@ public final class SurfaceSession {
         guard newSource != source else { return }
         clearFeedbackQueue()
         _ = engine.clearDisplayFeedback(at: now())
+        engine.setControlObservationOnly(false)
         source = newSource
         valueHistory.clear()
         engine.recordFeedbackWhenGenerated = !feedbackPolicy.enabled && newSource == .mock
@@ -809,6 +830,7 @@ public final class SurfaceSession {
     }
 
     public func addParameter(_ definition: ParameterDefinition, assigningTo control: BCRControlID? = nil) throws {
+        if control != nil { try requireEditableControlAssignments() }
         try engine.addParameter(definition)
         noteMappingContextChanged()
         if let control {
@@ -975,7 +997,15 @@ public final class SurfaceSession {
         publishChange()
     }
 
+    private func requireEditableControlAssignments() throws {
+        guard !engine.observesControlsOnly else { throw ProviderDomainError(
+            "permission_denied",
+            "The reference surface is read-only"
+        ) }
+    }
+
     public func setAssignment(_ assignment: ControlAssignment?, for control: BCRControlID) throws {
+        try requireEditableControlAssignments()
         if let assignment { perform(try engine.assign(assignment, at: now())) }
         else { perform(engine.clearAssignment(for: control, at: now())) }
         noteMappingContextChanged()
@@ -985,6 +1015,7 @@ public final class SurfaceSession {
     }
 
     public func applyBulkAssignment(_ plan: BulkAssignmentPlan) throws {
+        try requireEditableControlAssignments()
         perform(try engine.apply(plan, at: now()))
         noteMappingContextChanged()
         mockDevice.configureModes(engine.configuration)
@@ -994,7 +1025,7 @@ public final class SurfaceSession {
 
     @discardableResult
     public func beginLearning(at control: BCRControlID, format: MIDILearnFormat = .voice) -> Bool {
-        guard source == .hardware else { return false }
+        guard source == .hardware, !engine.observesControlsOnly else { return false }
         invalidateInputEpoch("learning_started")
         noteMappingContextChanged()
         learnFormat = format
@@ -1012,7 +1043,7 @@ public final class SurfaceSession {
     }
 
     public func unbind(_ control: BCRControlID) {
-        guard source == .hardware else { return }
+        guard source == .hardware, !engine.observesControlsOnly else { return }
         engine.unbind(control)
         noteMappingContextChanged()
         persistHardwareMap()
@@ -1036,7 +1067,7 @@ public final class SurfaceSession {
     }
 
     public func resetHardwareMap() {
-        guard source == .hardware else { return }
+        guard source == .hardware, !engine.observesControlsOnly else { return }
         engine.resetHardwareMap()
         noteMappingContextChanged()
         persistHardwareMap()
@@ -1174,12 +1205,12 @@ public final class SurfaceSession {
             if let control, inputGeneration == inputEvents.generation,
                previousCount != engine.state(of: control).eventCount
             {
-                let parameter = engine.configuration.assignment(for: control)?.target.parameterID
+                let parameter = engine.activeAssignment(for: control)?.target.parameterID
                 // Capture the original accepted cause before any client callback can reconnect/rebind.
                 let neutral = neutralInputObservers.values.map { registration in
                     (registration, Result { try BCRNeutralSurfaceProjection.input(
                         control: control, message: message,
-                        mode: engine.configuration.assignment(for: control)?.encoderMode ?? .absolute,
+                        mode: engine.activeAssignment(for: control)?.encoderMode ?? .absolute,
                         context: neutralContext(instanceID: registration.0),
                         endpoint: BCRNeutralSurfaceProjection.endpoint(inputEndpoint), source: inputSource,
                         at: historyTime.now(), knownDeviceContextID: batchContext.knownDeviceContextID,

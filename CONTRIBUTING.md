@@ -155,4 +155,4 @@ MCP 控制接口（ROADMAP R8）完成后，每轮验收还要在运行中的 Ap
 
 - 行为变化时同步更新 `README.md`、`docs/console/control-mapping-and-feedback.md`；完成或新增计划时更新
   `ROADMAP.md` 与 `TODO.md`。
-- 不在仓库中写入密钥、绝对用户路径、生成的应用包、MIDI 抓包或本地映射文件。
+- 不在仓库中写入密钥、绝对用户路径、生成的应用包、MIDI 抓包或本机运行时映射文件。指定的 P1 参考预设与学习映射维护在 `presets/p1-golden/`，见 [P1 的仓库基准](docs/hardware/preset-development.md#p1-的仓库基准)。

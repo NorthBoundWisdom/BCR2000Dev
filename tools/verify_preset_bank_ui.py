@@ -44,7 +44,30 @@ def main():
     assert target.is_file() and (directory / "preset-slots/slot-1.json").is_file()
     assert writes() == 4  # Recall destination, load its working copy, store, recall.
     assert json.loads((directory / "connection-fixture.json").read_text())["activeSlot"] == 2
-    print("Passed P1 learning, cancel without writing, and verified P2 activation.")
+    working = client.call("list_controls")
+    assert any(control["assignment"] is not None for control in working)
+    press("surface.presetArrow.-1")
+    ui.wait(
+        lambda: (
+            json.loads((directory / "connection-fixture.json").read_text())["activeSlot"] == 1
+            and client.call("get_status")["source"] == "hardware"
+        ),
+        "Panel arrow did not recall P1",
+    )
+    assert writes() == 5  # A single recall; no definition transfer or store.
+    reference = client.call("list_controls")
+    assert all(control["assignment"] is None for control in reference)
+    assert [c["binding"] for c in reference] == [c["binding"] for c in working]
+    press("surface.presetArrow.1")
+    ui.wait(
+        lambda: (
+            json.loads((directory / "connection-fixture.json").read_text())["activeSlot"] == 2
+            and client.call("get_status")["source"] == "hardware"
+        ),
+        "Panel arrow did not return to P2",
+    )
+    assert [c["assignment"] for c in client.call("list_controls")] == [c["assignment"] for c in working]
+    print("Passed P1 raw-only mapping, overwrite cancellation, P2 activation and working assignment restoration.")
 
 
 if __name__ == "__main__":

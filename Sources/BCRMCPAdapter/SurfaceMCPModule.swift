@@ -156,7 +156,7 @@ extension AgentControlService {
                 .object([
                     "control": try .encoded(control),
                     "label": .string(control.shortName),
-                    "assignment": try session.engine.configuration.assignment(for: control)
+                    "assignment": try session.engine.activeAssignment(for: control)
                         .map(JSONValue.encoded) ?? .null,
                     "binding": try session.engine.hardwareMap.midi(for: control).map(JSONValue.encoded) ?? .null,
                     "value": .number(Int(session.source == .mock ? session.mock.value(of: control) : session.engine

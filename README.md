@@ -161,7 +161,7 @@ macOS system menus, file panels, system dialog buttons, and system error descrip
    - Defer connection: stay in Mock (Esc).
 
    The device stays unchanged until confirmation. Reconnection does not replay stale input from the disconnected period.
-   In hardware mode, an unlearned input prompts a read-only preset check. If the preset has changed, the console returns to Mock and shows which preset to recall before reconnecting. A MIDI address shared by both presets cannot trigger this check on its own.
+   In hardware mode the console polls the active preset name about once a second while idle. Switching to a learned preset on the device reads its encoder values into the console. The on-screen PRESET arrows can also recall adjacent learned slots. Unknown or ambiguous presets pause the old mapping.
 4. **Learn mappings**: select a control on the panel, start learning from the inspector, then turn the encoder or press the button.
    Learning advances automatically to the next unlearned control in that section. Bulk learning can read all 32 physical knobs (56 logical positions)
    from the current hardware preset and snapshot, creating parameters only for unassigned knobs without guessing CCs or rewriting the device preset.
@@ -190,7 +190,7 @@ Preset backups live in `Backups/` under the same directory, accessible from the 
 > On some Macs, the BCR2000 USB OUT pipe needs a DriverKit compatibility fix for bidirectional operation. CI packages contain only the main app and
 > **neither include nor automatically install this fix**. See [Build, package, and release](#build-package-and-release).
 
-**Preset Manager** in the surface header shows all 32 slots. Read P1 as the protected reference, then select an unlearned working slot to copy or import a single-preset `.syx` file. Confirming stores the preset on the device. The console enters it after verifying the stored definition, active working copy and encoder snapshot. You can export to a path of your choice. [Preset management](docs/hardware/preset-development.md#预设管理)
+**Preset Manager** in the surface header shows all 32 slots. P1 shows learned MIDI identities and raw values. Working slots retain the configured labels and actions. Select an unlearned working slot to copy or import a single-preset `.syx` file. Confirming stores the preset on the device. The console enters it after verifying the stored definition, active working copy and encoder snapshot. You can export to a path of your choice. [Preset management](docs/hardware/preset-development.md#预设管理)
 
 ## Features
 

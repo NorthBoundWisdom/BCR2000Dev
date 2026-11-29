@@ -30,7 +30,7 @@ public final class BCRHardwareSurfaceControlAdapter {
             if entry.midi
                 .kind == .nrpn { return BCRSurfaceControlAdapter.controlID(entry.control) + ": nrpn14 unqualified" }
             if entry.control.isContinuous,
-               let mode = surface.engine.configuration.assignment(for: entry.control)?.encoderMode, mode != .absolute
+               let mode = surface.engine.activeAssignment(for: entry.control)?.encoderMode, mode != .absolute
             {
                 return BCRSurfaceControlAdapter.controlID(entry.control) + ": relative encoding unqualified"
             }
@@ -43,16 +43,17 @@ public final class BCRHardwareSurfaceControlAdapter {
     {
         let controls = surface.learnedHardwareMap.entries.compactMap { entry -> ControlDescriptor? in
             let control = entry.control
-            let assignment = surface.engine.configuration.assignment(for: control)
+            let assignment = surface.engine.activeAssignment(for: control)
             guard entry.midi.kind != .nrpn,
                   !control.isContinuous || assignment == nil || assignment?.encoderMode == .absolute else { return nil }
+            let displayEnabled = !surface.engine.observesControlsOnly && entry.visualizationOnly != true
             return ControlDescriptor(id: BCRSurfaceControlAdapter.controlID(control),
                                      inputKind: control.isContinuous ? .absolute : .button,
                                      encoding: control.isContinuous ? .scalar : .boolean,
                                      range: control.isContinuous ? .init(minimum: 0, maximum: 127, step: 1) : nil,
-                                     feedbackRange: control.isContinuous && entry.visualizationOnly != true ?
+                                     feedbackRange: control.isContinuous && displayEnabled ?
                                          .init(minimum: 0, maximum: 127, step: 1) : nil,
-                                     feedbackKinds: entry.visualizationOnly == true ? [] :
+                                     feedbackKinds: !displayEnabled ? [] :
                                          (control.isContinuous ? [.value] : [.indicator]),
                                      mapping: assignment?.target.parameterID.map { .init(
                                          kind: .parameter,
@@ -177,7 +178,7 @@ public final class BCRHardwareSurfaceControlAdapter {
     ) throws {
         guard let (input, now) = prepared else { return }
         defer { prepared = nil }
-        let mapped = engine.configuration.assignment(for: control)?.target.parameterID.flatMap { engine.value(of: $0) }
+        let mapped = engine.activeAssignment(for: control)?.target.parameterID.flatMap { engine.value(of: $0) }
         var next = core
         _ = try next.recordHardwareInput(input, disposition: accepted ? .accepted : .ignored,
                                          mappedValue: mapped.map(JSONValue.double),

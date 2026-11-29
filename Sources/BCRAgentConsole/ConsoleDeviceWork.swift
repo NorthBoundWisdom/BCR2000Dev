@@ -318,7 +318,7 @@ final class ConsoleDeviceWork: ObservableObject {
             connectionWork?.connectingHardware == true || connectionWork?.startingMIDI == true ||
                 connectionWork?.pendingHardwareConnection != nil || recoveryWork?.restoreTask != nil
         }
-        connectionWork.bankPresented = { [weak bank] in bank?.isPresented == true }
+        connectionWork.presetBank = bank
         self.presetBank = bank
         self.presetWork = presetWork; self.recoveryWork = recoveryWork
         self.connectionWork = connectionWork; self.buttonFeedbackWork = buttonFeedbackWork
@@ -329,6 +329,8 @@ final class ConsoleDeviceWork: ObservableObject {
         presetWork.onPauseForPresetChange = { [weak output] in
             if let output, output.settings.enabled { output.stop(failure: L10n.text("实机预设已改变")) }
         }
+        presetWork.checkedWorkingCopy = { [weak bank] in bank?.checkedWorkingCopy($0, dump: $1) }
+        presetWork.followHardwareName = { [weak bank] in bank?.followHardwareName($0) == true }
         presetWork.recovery = recoveryWork
         presetWork.isConnecting = { [weak connectionWork] in connectionWork?.connectingHardware ?? false }
         presetWork.isStarting = { [weak connectionWork] in connectionWork?.startingMIDI ?? false }
@@ -336,6 +338,7 @@ final class ConsoleDeviceWork: ObservableObject {
         surfaceIntents.requestSource = { [weak connectionWork] in connectionWork?.requestSource($0) }
         surfaceIntents.canChangeButtonFunctions = { [weak connectionWork, weak presetWork] in
             connectionWork?.canConfigureMIDI == true && connectionWork?.source == .hardware &&
+                connectionWork?.engine.observesControlsOnly == false &&
                 connectionWork?.connection.isConnected == true && connectionWork?.isLearning == false &&
                 connectionWork?.connectingHardware == false && presetWork?.presetAlignment?.phase.isBusy != true
         }
@@ -658,10 +661,12 @@ final class ConsoleDeviceWork: ObservableObject {
             connectionWork.clearObservedGroup()
             // The session may leave hardware on its own (e.g. route loss); no held press survives that.
             clearHardwarePresses()
+            presetBank.monitorHardware(source == .hardware)
             if source == .hardware { presetWork.refreshDisplayFromDevice() }
             else {
                 presetWork.cancelDisplayReadAndClearNumberContext()
             }
+            if presetBank.busy { return }
             switch source {
             case .mock:
                 notice = ConsoleNotice(level: .info, message: "已切换到 Mock 设备：在虚拟面板上拖动旋钮、按下按键即模拟实体操作。")

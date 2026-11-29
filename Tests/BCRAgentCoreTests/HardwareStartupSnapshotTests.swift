@@ -51,6 +51,34 @@ final class HardwareStartupSnapshotTests: XCTestCase {
         XCTAssertEqual(touches, 0)
     }
 
+    func testReferenceSurfaceReportsRawControlsWithoutWorkingActionsOrFeedback() throws {
+        let (session, device, snapshot) = try fixture()
+        let config = session.engine.configuration, values = session.engine.parameterValues
+        let knob = BCRControlID.pushEncoder(group: 1, 1), button = BCRControlID.button(row: 1, 1)
+        var triggers = 0
+        session.onTriggerAgent = { _ in triggers += 1 }
+        try session.adoptHardwareSnapshot(snapshot, installing: nil, observeControlsOnly: true)
+        XCTAssertTrue(session.engine.observesControlsOnly)
+        XCTAssertEqual(session.engine.parameterValues, values)
+        XCTAssertNil(session.engine.activeAssignment(for: button))
+        XCTAssertEqual(session.engine.state(of: knob).rawValue, 77)
+        XCTAssertEqual(session.engine.state(of: button).rawValue, 127)
+        device.onMessages?([.controlChange(channel: 0, number: 13, value: 127),
+                            .controlChange(channel: 0, number: 11, value: 95)])
+        session.press(button); session.release(button); session.turn(knob, by: -1)
+        session.synchronize()
+        XCTAssertEqual(session.engine.state(of: knob).rawValue, 95)
+        XCTAssertEqual(session.engine.state(of: button).lastInput, 127)
+        XCTAssertEqual(session.engine.parameterValues, values)
+        XCTAssertEqual(triggers, 0)
+        XCTAssertTrue(device.sent.isEmpty)
+        XCTAssertThrowsError(try session.setAssignment(nil, for: button))
+        XCTAssertEqual(session.engine.configuration, config)
+        session.selectSource(.mock)
+        XCTAssertFalse(session.engine.observesControlsOnly)
+        XCTAssertEqual(session.engine.activeAssignment(for: button), config.assignment(for: button))
+    }
+
     func testIncompleteAndConflictingSnapshotsAreAtomic() async throws {
         for conflicting in [false, true] {
             let (session, device, snapshot) = try fixture()

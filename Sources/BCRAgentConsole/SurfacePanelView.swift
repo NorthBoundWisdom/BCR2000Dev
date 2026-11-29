@@ -31,7 +31,7 @@ struct ControlPresentation {
 
 extension ConsoleViewModel {
     func presentation(of control: BCRControlID) -> ControlPresentation {
-        let assignment = configuration.assignment(for: control)
+        let assignment = engine.activeAssignment(for: control)
         var label: String?
         var detail: String?
         var accent = Color.secondary
@@ -71,6 +71,11 @@ extension ConsoleViewModel {
             accent = Theme.trigger
         case nil:
             break
+        }
+        if engine.observesControlsOnly {
+            label = engine.hardwareMap.midi(for: control)?.description ?? L10n.text("未学习")
+            let state = engine.state(of: control)
+            detail = state.lastInput == nil ? "—" : String(state.rawValue)
         }
         let parameter = assignment?.target.parameterID.flatMap { configuration.parameter($0) }
         let highlighted = highlightedGroup.map { $0 == parameter?.group } ?? false
@@ -330,14 +335,10 @@ struct SurfacePanelView: View {
             }
             sideLabel("PRESET")
             keyGrid {
-                DeviceKey(systemImage: "arrowtriangle.left.fill", enabled: false,
-                          locked: model.deviceKeysLocked == true)
-                DeviceKey(systemImage: "arrowtriangle.right.fill", enabled: false,
-                          locked: model.deviceKeysLocked == true)
+                presetArrow(-1)
+                presetArrow(1)
             }
-            .help(model.deviceKeysLocked == true
-                ? L10n.text("当前预设已锁定：PRESET 键不再切换预设，也未分配功能。恢复原预设或重新载入预设即解除。")
-                : L10n.text("实体预设切换只在设备本机生效，不通知软件；请在设备上操作。"))
+            .help(L10n.text("切换相邻的已学习预设，并从实机读入当前值。"))
             Spacer(minLength: 0)
         }
         .frame(width: m(80))
@@ -378,6 +379,18 @@ struct SurfacePanelView: View {
             .foregroundStyle(.secondary)
             .lineLimit(1)
             .minimumScaleFactor(0.7)
+    }
+
+    private func presetArrow(_ offset: Int) -> some View {
+        let enabled = model.presetBank.adjacentSlot(offset) != nil
+        return Button { model.presetBank.enterAdjacent(offset) } label: {
+            DeviceKey(systemImage: offset < 0 ? "arrowtriangle.left.fill" : "arrowtriangle.right.fill",
+                      enabled: enabled, locked: model.deviceKeysLocked == true)
+        }
+        .buttonStyle(.plain)
+        .disabled(!enabled)
+        .accessibilityLabel(offset < 0 ? L10n.text("上一个预设") : L10n.text("下一个预设"))
+        .accessibilityIdentifier("surface.presetArrow.\(offset)")
     }
 
     private func keyGrid<Content: View>(@ViewBuilder content: () -> Content) -> some View {

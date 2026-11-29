@@ -168,7 +168,7 @@ public enum ProviderMCPModule {
                     "Synthetic input is not permitted on a hardware source"
                 )
                 let control = try args["control"]!.decoded(BCRControlID.self)
-                guard let target = session.engine.configuration.assignment(for: control)?.target,
+                guard let target = session.engine.activeAssignment(for: control)?.target,
                       case let .parameter(id) = target, let parameter = session.engine.configuration.parameter(id),
                       parameter.agentWritable, !session.isMCPProtectedParameter(id)
                 else { throw ProviderDomainError(

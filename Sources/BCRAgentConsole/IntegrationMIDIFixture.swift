@@ -9,7 +9,7 @@
 
     /// Opt-in, in-memory device for native connection/alignment acceptance. Never opens CoreMIDI.
     @MainActor
-    final class IntegrationMIDIFixture: MIDIService {
+    final class IntegrationMIDIFixture: MIDIService, ActivePresetNameProbing {
         private(set) var connection = MIDIConnectionSnapshot()
         static let readDelay: Duration = .milliseconds(200)
         static let writeDelay: Duration = .milliseconds(400)
@@ -19,7 +19,8 @@
         private var presetNumber: Int
         private var memory: [Int: Data]
         private var names: [String]
-        private var memoryReads = 0
+        private(set) var memoryReads = 0
+        private(set) var workingCopyReads = 0
         var onMessages: (@MainActor ([MIDIVoiceMessage]) -> Void)?
         var onConnection: (@MainActor (MIDIConnectionSnapshot) -> Void)?
         let supportsSnapshotReadback = true
@@ -29,8 +30,8 @@
         private let original: Data
         private var preset: Data
         var failNextSnapshot = false
-        private var voiceWrites = 0
-        private var presetWrites = 0
+        private(set) var voiceWrites = 0
+        private(set) var presetWrites = 0
         private var reads = 0
 
         init(directory: URL, environment: [String: String] = [:], time: HostTime = .live) throws {
@@ -70,8 +71,12 @@
                         + Array(line.utf8) + [0xF7]
                 })
             }
+            let otherLines = lines
+            if environment["BCR_FIXTURE_DISTINCT_BUTTON"] == "1" {
+                lines += ["$button 33", ".easypar CC 1 90 127 0 toggleoff"]
+            }
             let bytes = dump(lines)
-            let other = dump(lines.map { $0 == ".fkeys on" ? ".fkeys off" : $0 })
+            let other = dump(otherLines.map { $0 == ".fkeys on" ? ".fkeys off" : $0 })
             let slotNames = names
             memory = Dictionary(uniqueKeysWithValues: (1 ... 32).map { slot in
                 if slot == number { return (slot, bytes) }
@@ -105,6 +110,25 @@
             return expected.map { MIDI1UMPCodec.feedback(control: $0, value: 40) }
         }
 
+        func readSnapshot(expected: Set<MIDIControlID>,
+                          observing: Set<MIDIControlID>) async throws -> [MIDIVoiceMessage]
+        {
+            let addresses = try BCRMemoryPreset(dump: preset).map.entries.map(\.midi)
+            guard expected.isSubset(of: addresses) else { throw HardwareSnapshotError.invalid }
+            return try await readSnapshot(expected: expected.union(observing.intersection(addresses)))
+        }
+
+        func probeActivePresetName(_ receive: @escaping @MainActor (UInt8, String) -> Void) throws -> Bool {
+            receive(0, try BCRDisplayProfile.read(fromPresetDump: preset).name ?? "")
+            return true
+        }
+
+        func selectOnPanel(_ slot: Int) throws {
+            guard let stored = memory[slot] else { throw MIDIStartupError.invalidProgram }
+            presetNumber = slot; preset = stored
+            try record()
+        }
+
         func readPresetNames() async throws -> BCRPresetNames {
             reads += 1; try record()
             return try BCRPresetNames(
@@ -114,7 +138,7 @@
         }
 
         func readCurrentPreset() async throws -> Data {
-            reads += 1; try record()
+            workingCopyReads += 1; reads += 1; try record()
             try await time.sleep(Self.readDelay)
             return preset
         }

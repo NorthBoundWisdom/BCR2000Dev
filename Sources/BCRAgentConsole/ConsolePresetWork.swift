@@ -54,6 +54,8 @@ final class ConsolePresetWork: ObservableObject, ConsoleDeviceOwner, ConsolePres
     let recoveryStore: ConsoleRecoveryStore
     weak var recovery: ConsoleRecoveryWork?
     var isConnecting: @MainActor () -> Bool = { false }
+    var checkedWorkingCopy: (@MainActor (Int, Data) -> Void)?
+    var followHardwareName: (@MainActor (String) -> Bool)?
     var onPauseForPresetChange: @MainActor () -> Void = {}
     var isStarting: @MainActor () -> Bool = { false }
     var connectingHardware: Bool { isConnecting() }
@@ -200,6 +202,7 @@ final class ConsolePresetWork: ObservableObject, ConsoleDeviceOwner, ConsolePres
         let names = try await withDisplayTransfer { try await self.midi.readPresetNames() }
         try requirePresetRoute(route)
         if let previous, let old = previous.temporaryName, let current = names.temporaryName, current != old {
+            if followHardwareName?(current) == true { return }
             let original = previous.displayLabel(verifiedNumber: display.preset)
             pauseForPresetChange("实机已切到 \(names.displayLabel())，软件已回到 Mock。要沿用原映射，请在实机切回 \(original)，再按硬件现状连接。")
             return
@@ -213,12 +216,14 @@ final class ConsolePresetWork: ObservableObject, ConsoleDeviceOwner, ConsolePres
                 return
             }
         }
+        if names.candidates.count > 1, latestDisplayDump == nil, let name = names.temporaryName,
+           followHardwareName?(name) == true { return }
         if previous != names { acceptDisplayNames(names, route: route) }
         notice = ConsoleNotice(level: .warning,
                                message: "实机预设 \(names.displayLabel()) 发来的 \(input) 不在已学习映射中。若刚换预设，请切回原预设；若要使用此控件，请快速学习。")
     }
 
-    private func pauseForPresetChange(_ message: LocalizedMessage) {
+    func pauseForPresetChange(_ message: LocalizedMessage) {
         invalidateDisplayNumber()
         session.selectSource(.mock)
         onPauseForPresetChange()
@@ -233,14 +238,29 @@ final class ConsolePresetWork: ObservableObject, ConsoleDeviceOwner, ConsolePres
         if !Task.isCancelled, let input { checkPresetAfterUnmappedInput(input) }
     }
 
-    func didActivateSlot(_ number: Int, dump: Data, names: BCRPresetNames, route: MIDIConnectionSnapshot) throws {
+    /// A fast switch reuses previously checked metadata; it cannot create new content-based evidence.
+    func didSwitchUsingVerifiedSlot(_ number: Int, definition: Data, names: BCRPresetNames,
+                                    route: MIDIConnectionSnapshot) throws
+    {
+        let profile = try BCRDisplayProfile.read(fromPresetDump: definition)
+        clearNumberContext()
+        verifiedDisplayNames = (route, names)
+        displayProfile = profile
+        displayProfile?.resolvedPreset = number
+        displayProfile?.resolvedCandidates = names.candidates
+        setDisplayPreset(number)
+    }
+
+    func didActivateSlot(_ number: Int, dump: Data, names: BCRPresetNames, route: MIDIConnectionSnapshot,
+                         uniquenessProven: Bool = false) throws
+    {
         acceptDisplayNames(names, route: route)
         updateDisplayProfile(from: dump)
         if names.temporaryName == nil {
             // An acknowledged recall plus matching readback proves the slot for this transaction.
             setDisplayPreset(number)
         } else {
-            try rememberPresetNumber(number, dump: dump, names: names, route: route, uniquenessProven: false)
+            try rememberPresetNumber(number, dump: dump, names: names, route: route, uniquenessProven: uniquenessProven)
         }
     }
 
@@ -269,6 +289,7 @@ final class ConsolePresetWork: ObservableObject, ConsoleDeviceOwner, ConsolePres
                 if needsNumber {
                     try await self.resolveDisplayNumber(temporary: temporary, names: names, route: route)
                 }
+                if let number = self.display.preset { self.checkedWorkingCopy?(number, temporary) }
             } catch {
                 guard self.displayReadID == id, !Task.isCancelled,
                       self.source == .hardware, self.connection.hasSameRoute(as: route), !self.isLearning
@@ -706,5 +727,9 @@ final class ConsolePresetWork: ObservableObject, ConsoleDeviceOwner, ConsolePres
         presetAlignment = nil
     }
 
-    private func setDisplayPreset(_ number: Int?) { presentation.setDisplayPreset(number) }
+    private func setDisplayPreset(_ number: Int?) {
+        // A temporary unknown display during a name request must not re-enable working assignments.
+        if let number { session.setHardwareObservationOnly(number == 1) }
+        presentation.setDisplayPreset(number)
+    }
 }

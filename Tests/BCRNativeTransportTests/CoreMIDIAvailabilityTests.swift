@@ -50,6 +50,17 @@ final class PresetDumpStreamTests: XCTestCase {
 }
 
 final class PresetNamesStreamTests: XCTestCase {
+    func testSingleNameProbeOnlyAcceptsTheTemporaryPresetReply() throws {
+        XCTAssertEqual(PresetNamesStream.activeNameRequest, [0xF0, 0, 0x20, 0x32, 0x7F, 0x15, 0x42, 0x7F, 0xF7])
+        var frame: [UInt8] = [0xF0, 0, 0x20, 0x32, 3, 0x15, 0x21, 0, 0x7F]
+        frame += Array("P02".padding(toLength: 24, withPad: " ", startingAt: 0).utf8) + [0xF7]
+        let reply = try XCTUnwrap(PresetNamesStream.activeName(frame))
+        XCTAssertEqual(reply.device, 3); XCTAssertEqual(reply.name, "P02")
+        frame[8] = 1
+        XCTAssertNil(PresetNamesStream.activeName(frame))
+        XCTAssertNil(PresetNamesStream.activeName([0xF0, 0, 0x20, 0x32, 3, 0x15, 0x21, 0, 0, 0, 0xF7]))
+    }
+
     func testCancelledNameReadDrainsAllOldIndexesBeforeItCanFinish() throws {
         var stream = PresetNamesStream()
         XCTAssertNil(stream.receive(index: 0x7F, name: "Old working copy"))

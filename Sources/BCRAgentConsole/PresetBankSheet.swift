@@ -72,7 +72,7 @@ struct PresetBankSheet: View {
                 }
             } else if bank.slots[selected] != nil {
                 HStack {
-                    Button(L10n.text("进入 P\(selected)")) { bank.perform(.enter(selected)) }
+                    Button(L10n.text("进入 P\(selected)")) { bank.enter(selected) }
                         .buttonStyle(.borderedProminent).disabled(!bank.available || bank.busy)
                         .accessibilityIdentifier("preset.bank.enter")
                     if selected != 1 {
@@ -122,6 +122,8 @@ struct PresetBankSheet: View {
             selected = bank.presentation.display.preset ?? 1
             copySource = bank.slots.keys.min() ?? 1
         }
+        .onChange(of: bank.busy) { _, busy in if busy { pending = nil } }
+        .onChange(of: model.display.preset) { _, number in if let number { selected = number } }
         .onChange(of: bank.slots.keys.sorted()) { _, keys in
             if !keys.contains(copySource) { copySource = keys.first ?? 1 }
         }

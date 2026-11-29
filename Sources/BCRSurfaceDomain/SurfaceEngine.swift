@@ -133,6 +133,31 @@ public struct SurfaceEngine: Sendable {
         return definition.clamp(parameterValues[parameter] ?? definition.defaultValue)
     }
 
+    /// A reference preset observes the learned wire identities while the working configuration stays intact.
+    public private(set) var observesControlsOnly = false
+
+    public func activeAssignment(for control: BCRControlID) -> ControlAssignment? {
+        observesControlsOnly ? nil : configuration.assignment(for: control)
+    }
+
+    mutating func setControlObservationOnly(_ enabled: Bool, keepingInputs: Bool = false) {
+        guard observesControlsOnly != enabled else { return }
+        observesControlsOnly = enabled
+        learnTarget = nil
+        invalidateTransportEvidence()
+        displayFeedback.removeAll()
+        displayOwners.removeAll()
+        if enabled, keepingInputs {
+            controls = controls.compactMapValues { old in
+                guard let input = old.lastInput else { return nil }
+                var state = SurfaceControlState()
+                state.value = input; state.rawValue = old.lastDirection == .input ? old.rawValue : UInt16(input)
+                state.lastDirection = .input; state.lastInput = input
+                return state
+            }
+        } else { controls.removeAll() }
+    }
+
     public func state(of control: BCRControlID) -> SurfaceControlState {
         controls[control] ?? SurfaceControlState()
     }
@@ -156,7 +181,7 @@ public struct SurfaceEngine: Sendable {
         for entry in encoders {
             guard entry.midi.kind == .controlChange,
                   let raw = values[entry.midi] else { throw HardwareSnapshotError.invalid }
-            let assignment = configuration.assignment(for: entry.control)
+            let assignment = activeAssignment(for: entry.control)
             guard assignment == nil || assignment?.encoderMode == .absolute else { throw HardwareSnapshotError.invalid }
             var state = SurfaceControlState()
             state.value = raw; state.rawValue = UInt16(raw); state.lastInput = raw; state.lastDirection = .input
@@ -174,6 +199,11 @@ public struct SurfaceEngine: Sendable {
                 )
             }
         }
+        if observesControlsOnly {
+            for entry in hardwareMap.entries where !entry.control.isContinuous {
+                if let raw = values[entry.midi] { candidate.record(entry.control, value: raw, direction: .input) }
+            }
+        }
         candidate.parameterValues.merge(parameters) { _, value in value }
         candidate.recentFeedback.removeAll()
         candidate.incrementRemainders.removeAll()
@@ -181,12 +211,13 @@ public struct SurfaceEngine: Sendable {
     }
 
     public func isFeedbackEcho(_ message: MIDIVoiceMessage, at time: Date) -> Bool {
+        if observesControlsOnly { return false }
         let control = hardwareMap.control(for: message.controlID)
         // Buttons are never echoes. The BCR2000 does not return button LED feedback (G7 on hardware,
         // 2026-11-14: about 250 blink messages, no input), while a real press sends the same 127/0 that
         // a blinking LED is sent; suppressing it dropped genuine presses during a blink.
         if let control, !control.isContinuous { return false }
-        let mode = control.flatMap { configuration.assignment(for: $0) }?.encoderMode ?? .absolute
+        let mode = control.flatMap { activeAssignment(for: $0) }?.encoderMode ?? .absolute
         guard mode == .absolute, let feedback = recentFeedback[message.controlID] else { return false }
         return feedback.value == message.dataValue && time.timeIntervalSince(feedback.sentAt) < echoWindow
     }
@@ -196,7 +227,7 @@ public struct SurfaceEngine: Sendable {
         let midi = message.controlID
         let value = Self.controlValue(of: message)
 
-        let mode = hardwareMap.control(for: midi).flatMap { configuration.assignment(for: $0) }?
+        let mode = hardwareMap.control(for: midi).flatMap { activeAssignment(for: $0) }?
             .encoderMode ?? .absolute
         let relative = mode != .absolute
         if !relative, isFeedbackEcho(message, at: now) { return [] }
@@ -207,6 +238,10 @@ public struct SurfaceEngine: Sendable {
 
         guard let control = hardwareMap.control(for: midi) else {
             return [.unmappedInput(midi)]
+        }
+        if observesControlsOnly {
+            record(control, value: value, direction: .input, rawValue: message.dataValue)
+            return []
         }
         guard !hardwareMap.isVisualizationOnly(control) else { return [] }
         record(control, value: value, direction: .input, rawValue: message.dataValue)
@@ -270,7 +305,7 @@ public struct SurfaceEngine: Sendable {
 
     /// Turns a control from the software side, as if the user had moved it.
     public mutating func adjust(_ control: BCRControlID, by delta: Int, at now: Date = .now) -> [SurfaceEffect] {
-        guard control.isContinuous, delta != 0 else {
+        guard !observesControlsOnly, control.isContinuous, delta != 0 else {
             return []
         }
         if configuration.assignment(for: control)?.encoderMode != nil,
@@ -305,7 +340,7 @@ public struct SurfaceEngine: Sendable {
 
     /// Presses (`isDown`) or releases a button from the software side.
     public mutating func press(_ control: BCRControlID, isDown: Bool, at now: Date = .now) -> [SurfaceEffect] {
-        guard !control.isContinuous else {
+        guard !observesControlsOnly, !control.isContinuous else {
             return []
         }
         let value: UInt8 = isDown ? 127 : 0
@@ -343,6 +378,10 @@ public struct SurfaceEngine: Sendable {
     public mutating func setDisplayFeedback(_ control: BCRControlID, rawValue: UInt16,
                                             at now: Date) throws -> [SurfaceEffect]
     {
+        guard !observesControlsOnly else { throw ProviderDomainError(
+            "permission_denied",
+            "The reference surface is read-only"
+        ) }
         guard let midi = hardwareMap.midi(for: control), rawValue <= (midi.kind == .nrpn ? 16383 : 127)
         else { throw ProviderDomainError("invalid_argument", "Display feedback exceeds the mapped encoding") }
         nextDisplayOwner &+= 1
@@ -466,8 +505,10 @@ public struct SurfaceEngine: Sendable {
         let echoWindow = echoWindow
         let triggerDebounce = triggerDebounce
         let recordFeedbackWhenGenerated = recordFeedbackWhenGenerated
+        let observed = observesControlsOnly ? controls : nil
         let removed = self.configuration.assignments.map(\.control).filter { configuration.assignment(for: $0) == nil }
         self = SurfaceEngine(hardwareMap: hardwareMap, configuration: configuration, pluginBindings: pluginBindings)
+        if let observed { observesControlsOnly = true; controls = observed }
         indicatorFeedback = feedback
         self.echoWindow = echoWindow
         self.triggerDebounce = triggerDebounce
@@ -817,7 +858,8 @@ public struct SurfaceEngine: Sendable {
     }
 
     private mutating func feedback(to targets: [BCRControlID], at now: Date) -> [SurfaceEffect] {
-        targets.compactMap { control in
+        guard !observesControlsOnly else { return [] }
+        return targets.compactMap { control in
             guard let value = feedbackValue(for: control) else {
                 return nil
             }
@@ -844,6 +886,7 @@ public struct SurfaceEngine: Sendable {
         direction: MIDIObservationDirection,
         rawValue: UInt16? = nil
     ) {
+        if observesControlsOnly, direction == .output { return }
         var state = controls[control] ?? SurfaceControlState()
         state.value = value
         state.rawValue = rawValue ?? UInt16(value)

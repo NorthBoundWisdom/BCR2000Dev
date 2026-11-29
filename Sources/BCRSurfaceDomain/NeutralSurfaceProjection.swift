@@ -133,20 +133,24 @@ public enum BCRNeutralSurfaceProjection: Sendable {
     }
 
     public static func capabilities(map: HardwareMap,
-                                    configuration: SurfaceConfiguration) throws -> DeviceCapabilities
+                                    configuration: SurfaceConfiguration,
+                                    observeControlsOnly: Bool = false) throws -> DeviceCapabilities
     {
         let encoder = JSONEncoder(); encoder.outputFormatting = [.sortedKeys]
         let interpretation = map.entries.map { entry in
             ["logical_target": logicalTargetID(entry.control),
              "input_mode": entry.control.isContinuous ?
-                 (configuration.assignment(for: entry.control)?.encoderMode ?? .absolute).rawValue : "button"]
+                 (observeControlsOnly ? EncoderMode.absolute : configuration.assignment(for: entry.control)?
+                     .encoderMode ?? .absolute).rawValue : "button"]
         }
         // Content identity includes every input interpretation that changes the advertised capabilities.
         // It contains no business parameter values, definitions, bindings or generation counters.
-        let identity = try JSONSerialization.data(withJSONObject: [
+        var fields: [String: Any] = [
             "hardware_map_sha256": ContentDigest.sha256(try encoder.encode(map)),
             "input_interpretation": interpretation
-        ], options: [.sortedKeys])
+        ]
+        if observeControlsOnly { fields["input_only"] = true }
+        let identity = try JSONSerialization.data(withJSONObject: fields, options: [.sortedKeys])
         let profile = "learned-map." + ContentDigest.sha256(identity)
         let physical = Dictionary(grouping: map.entries, by: { elementID($0.control) })
         let elements = try physical.keys.sorted().map { role -> ElementCapability in
@@ -154,14 +158,15 @@ public enum BCRNeutralSurfaceProjection: Sendable {
             var displays: [DisplayCapability] = []
             for entry in physical[role]! {
                 let continuous = entry.control.isContinuous
-                let mode = configuration.assignment(for: entry.control)?.encoderMode ?? .absolute
+                let mode = observeControlsOnly ? .absolute : configuration.assignment(for: entry.control)?
+                    .encoderMode ?? .absolute
                 let facetInputs: [InputCapability] = continuous ? [
                     .init(kind: mode == .absolute ? .absolute : .relative, valueKind: .number)
                 ] : (entry.pressMode == .momentary ?
                     [.init(kind: .press, valueKind: .flag), .init(kind: .release, valueKind: .flag)] :
                     [.init(kind: .absolute, valueKind: .flag)])
                 for input in facetInputs where !inputs.contains(input) { inputs.append(input) }
-                if entry.visualizationOnly != true {
+                if !observeControlsOnly, entry.visualizationOnly != true {
                     let display = try DisplayCapability(kind: continuous ? "value" : "indicator", valueKind: .number)
                     if !displays.contains(display) { displays.append(display) }
                 }

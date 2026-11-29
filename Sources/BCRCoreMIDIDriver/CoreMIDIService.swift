@@ -31,6 +31,7 @@ public protocol MIDIService: SurfaceDevice {
     func selectEndpoints(_ selection: MIDIEndpointSelection)
     var supportsSnapshotReadback: Bool { get }
     func readSnapshot(expected: Set<MIDIControlID>) async throws -> [MIDIVoiceMessage]
+    func readSnapshot(expected: Set<MIDIControlID>, observing: Set<MIDIControlID>) async throws -> [MIDIVoiceMessage]
     /// Whether the device supports the BCL preset reads and writes below (names kept for source compatibility).
     var supportsStartupConfiguration: Bool { get }
     /// Read-only dump of the current temporary preset (BCL frames, `$rev` … `$end`).
@@ -60,6 +61,10 @@ public extension MIDIService {
 
     func observeTransferLines(_ observer: @escaping @MainActor (BCRDisplayModel.TransferOperation) -> Void) {}
 
+    func readSnapshot(expected: Set<MIDIControlID>, observing: Set<MIDIControlID>) async throws -> [MIDIVoiceMessage] {
+        try await readSnapshot(expected: expected)
+    }
+
     var supportsSnapshotReadback: Bool { false }
     func readSnapshot(expected: Set<MIDIControlID>) async throws -> [MIDIVoiceMessage] {
         throw HardwareSnapshotError.invalid
@@ -72,10 +77,16 @@ enum CoreMIDIEndpointAvailability {
     }
 }
 
+/// Opportunistic, read-only observation. An ordinary transfer supersedes an outstanding probe.
+@MainActor
+public protocol ActivePresetNameProbing: AnyObject {
+    func probeActivePresetName(_ receive: @escaping @MainActor (UInt8, String) -> Void) throws -> Bool
+}
+
 /// Main-actor device boundary. The transport only decodes and hands off value batches;
 /// connection state and session callbacks are accessed exclusively on the main actor.
 @MainActor
-public final class CoreMIDIService: MIDIService, SurfaceSysExObserving, SurfaceInputObserving {
+public final class CoreMIDIService: MIDIService, ActivePresetNameProbing, SurfaceSysExObserving, SurfaceInputObserving {
     public var supportsStartupConfiguration: Bool { true }
     static let snapshotRequest: [UInt8] = [0xF0, 0, 0x20, 0x32, 0x7F, 0x15, 0x43, 0xF7]
     public var supportsSnapshotReadback: Bool { true }
@@ -93,6 +104,7 @@ public final class CoreMIDIService: MIDIService, SurfaceSysExObserving, SurfaceI
     private var snapshotContinuation: CheckedContinuation<[MIDIVoiceMessage], any Error>?
     private var snapshotExpected: Set<MIDIControlID> = []
     private var snapshotValues: [MIDIControlID: MIDIVoiceMessage] = [:]
+    private var snapshotOptional: Set<MIDIControlID> = []
     private var snapshotActivity: Double = 0
     private var snapshotTask: Task<Void, Never>?
     private var startupID: UUID?
@@ -109,6 +121,7 @@ public final class CoreMIDIService: MIDIService, SurfaceSysExObserving, SurfaceI
     private var dumpContinuation: CheckedContinuation<Data, any Error>?
     private var dumpTask: Task<Void, Never>?
     static let presetDumpRequest: [UInt8] = [0xF0, 0, 0x20, 0x32, 0x7F, 0x15, 0x40, 0x7F, 0xF7]
+    private var nameProbe: (@MainActor (UInt8, String) -> Void)?
     private var namesID: UUID?
     private var namesStream = PresetNamesStream()
     private var namesActivity: Double = 0
@@ -159,6 +172,7 @@ public final class CoreMIDIService: MIDIService, SurfaceSysExObserving, SurfaceI
             id,
             result: .failure(HardwareSnapshotError.invalid)
         ) }
+        nameProbe = nil
         self.inputGeneration = generation
         self.sysEx = MIDISysEx7Assembler()
         self.connection = snapshot
@@ -219,15 +233,22 @@ public final class CoreMIDIService: MIDIService, SurfaceSysExObserving, SurfaceI
     }
 
     public func readSnapshot(expected: Set<MIDIControlID>) async throws -> [MIDIVoiceMessage] {
+        try await readSnapshot(expected: expected, observing: [])
+    }
+
+    public func readSnapshot(expected: Set<MIDIControlID>,
+                             observing: Set<MIDIControlID>) async throws -> [MIDIVoiceMessage]
+    {
         guard startupID == nil, snapshotID == nil, connection.isConnected, !expected.isEmpty,
               expected.allSatisfy({ $0.kind == .controlChange }),
               let transport else { throw HardwareSnapshotError.invalid }
+        nameProbe = nil
         let id = UUID()
         return try await withTaskCancellationHandler {
             try Task.checkCancellation()
             return try await withCheckedThrowingContinuation { continuation in
                 snapshotID = id; snapshotContinuation = continuation
-                snapshotExpected = expected; snapshotValues = [:]
+                snapshotExpected = expected; snapshotOptional = observing.subtracting(expected); snapshotValues = [:]
                 snapshotActivity = ProcessInfo.processInfo.systemUptime
                 let started = snapshotActivity
                 do { try transport.sendBytes(Self.snapshotRequest, expectedGeneration: inputGeneration) }
@@ -264,6 +285,8 @@ public final class CoreMIDIService: MIDIService, SurfaceSysExObserving, SurfaceI
         // The quiet window is the device's silence, measured at IO receipt: a busy main actor
         // (sheet dismissal, first layout) must not stretch it by delivering the burst late.
         snapshotActivity = max(snapshotActivity, receivedAt)
+        for message in messages
+            where snapshotOptional.contains(message.controlID) { snapshotValues[message.controlID] = message }
         for message in messages where snapshotExpected.contains(message.controlID) {
             if let previous = snapshotValues[message.controlID], previous != message {
                 finishSnapshot(id, result: .failure(HardwareSnapshotError.invalid)); return
@@ -277,7 +300,7 @@ public final class CoreMIDIService: MIDIService, SurfaceSysExObserving, SurfaceI
         let continuation = snapshotContinuation
         snapshotID = nil; snapshotContinuation = nil
         snapshotTask?.cancel(); snapshotTask = nil
-        snapshotExpected = []; snapshotValues = [:]
+        snapshotExpected = []; snapshotOptional = []; snapshotValues = [:]
         continuation?.resume(with: result)
     }
 
@@ -297,6 +320,15 @@ public final class CoreMIDIService: MIDIService, SurfaceSysExObserving, SurfaceI
         return try await readPreset(selector: UInt8(number - 1))
     }
 
+    public func probeActivePresetName(_ receive: @escaping @MainActor (UInt8, String) -> Void) throws -> Bool {
+        guard startupID == nil, snapshotID == nil, transportReady, connection.isConnected,
+              let transport else { return false }
+        nameProbe = nil
+        try transport.sendBytes(PresetNamesStream.activeNameRequest, expectedGeneration: inputGeneration)
+        nameProbe = receive
+        return true
+    }
+
     public func readPresetNames() async throws -> BCRPresetNames {
         try await exclusiveSysEx(holdsInput: false) { transport, generation in
             let id = UUID()
@@ -309,7 +341,7 @@ public final class CoreMIDIService: MIDIService, SurfaceSysExObserving, SurfaceI
                     self.namesActivity = ProcessInfo.processInfo.systemUptime
                     let started = self.namesActivity
                     do {
-                        try transport.sendBytes([0xF0, 0, 0x20, 0x32, 0x7F, 0x15, 0x42, 0x7F, 0xF7],
+                        try transport.sendBytes(PresetNamesStream.activeNameRequest,
                                                 expectedGeneration: generation)
                         try transport.sendBytes([0xF0, 0, 0x20, 0x32, 0x7F, 0x15, 0x42, 0x7E, 0xF7],
                                                 expectedGeneration: generation)
@@ -397,6 +429,7 @@ public final class CoreMIDIService: MIDIService, SurfaceSysExObserving, SurfaceI
         guard startupID == nil, snapshotID == nil, connection.isConnected,
               let transport else { throw CoreMIDIServiceError.outputUnavailable }
         let id = UUID(), generation = inputGeneration
+        nameProbe = nil
         startupID = id; sysEx = MIDISysEx7Assembler(); self.holdsInput = holdsInput
         defer { if startupID == id { startupID = nil; self.holdsInput = false; sysEx = MIDISysEx7Assembler() } }
         try Task.checkCancellation()
@@ -465,6 +498,13 @@ public final class CoreMIDIService: MIDIService, SurfaceSysExObserving, SurfaceI
                 continue
             }
             // Send Preset Name: F0 00 20 32 dd 15 21 00 index name(24) F7.
+            if let receive = nameProbe, startupID == nil, snapshotID == nil,
+               let reply = PresetNamesStream.activeName(frame)
+            {
+                nameProbe = nil
+                receive(reply.device, reply.name)
+                continue
+            }
             if let id = namesID, frame.count == 34, frame.prefix(4) == [0xF0, 0, 0x20, 0x32],
                frame[5] == 0x15, frame[6] == 0x21, frame[7] == 0, frame[8] < 32 || frame[8] == 0x7F
             {

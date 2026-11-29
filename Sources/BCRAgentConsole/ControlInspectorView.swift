@@ -21,19 +21,21 @@ struct ControlInspectorView: View {
                 if let control = model.selectedControl {
                     header(control)
                     bindingSection(control)
-                    FunctionSection(model: model, control: control).id(control)
-                    if let id = model.configuration.assignment(for: control)?.target.parameterID,
-                       let definition = model.configuration.parameter(id)
-                    {
-                        ParameterEditor(model: model, definition: definition)
-                            .id(definition.id)
+                    if !model.engine.observesControlsOnly {
+                        FunctionSection(model: model, control: control).id(control)
+                        if let id = model.configuration.assignment(for: control)?.target.parameterID,
+                           let definition = model.configuration.parameter(id)
+                        {
+                            ParameterEditor(model: model, definition: definition)
+                                .id(definition.id)
+                        }
                     }
                 } else {
                     Text(L10n.text("在左侧面板选择一个控件"))
                         .foregroundStyle(.secondary)
                         .frame(maxWidth: .infinity, minHeight: 200)
                 }
-                BulkAssignmentSection(model: model)
+                if !model.engine.observesControlsOnly { BulkAssignmentSection(model: model) }
             }
             .padding(14)
             .controlSize(.small)
@@ -79,7 +81,9 @@ struct ControlInspectorView: View {
                 Label(midi.description, systemImage: "checkmark.circle.fill")
                     .font(.system(.body, design: .monospaced))
                     .foregroundStyle(.green)
-                if model.engine.hardwareMap.isVisualizationOnly(control) {
+                if model.engine.observesControlsOnly {
+                    FieldNote(L10n.text("P1 学习基准：仅观察 MIDI 输入。"))
+                } else if model.engine.hardwareMap.isVisualizationOnly(control) {
                     FieldNote(L10n.text("此硬件按键仅显示按压；启用功能前不会执行分配的操作。"))
                 }
             } else {
@@ -98,6 +102,8 @@ struct ControlInspectorView: View {
                     .accessibilityIdentifier("control.inspector.set.mock.nrpn")
                     .help(L10n.text("仅切换所选 Mock 编码器的 14-bit NRPN 预设"))
                 }
+            case .hardware where model.engine.observesControlsOnly:
+                EmptyView()
             case .hardware:
                 if !control.isContinuous,
                    let entry = model.engine.hardwareMap.entries.first(where: { $0.control == control })

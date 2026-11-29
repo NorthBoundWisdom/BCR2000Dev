@@ -65,7 +65,9 @@ final class ConsolePresetOperationGate {
     private(set) var id: UUID?
     private(set) var route: MIDIConnectionSnapshot?
     private(set) var managingSlots = false
+    private(set) var editingRevision: UInt64 = 0
     func begin(route: MIDIConnectionSnapshot, managingSlots: Bool = false) -> UUID {
+        if !managingSlots { editingRevision &+= 1 }
         self.managingSlots = managingSlots
         let id = UUID()
         self.id = id; self.route = route

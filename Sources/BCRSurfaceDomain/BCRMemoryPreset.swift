@@ -81,6 +81,25 @@ public struct BCRMemoryPreset: Sendable {
         .invalidMessage("需要单个四组 BCR2000 预设、独立的普通绝对 CC 旋钮，且不能包含自定义发送或设备管理命令。")
     }
 
+    /// A complete upper bound on the addresses a simple memory preset can emit.
+    /// Custom output, multi-CC encodings and unsupported bindings cannot exclude any address.
+    public static func directSnapshotAddresses(of dump: Data) throws -> Set<MIDIControlID>? {
+        let lines = try BCRPresetAlignment.canonicalLines(of: dump)
+        guard !lines.contains(where: { $0.split(separator: " ").first == ".tx" }) else { return nil }
+        let report = try BCRPresetInspection.inspect(dump, format: .sysEx)
+        guard let preset = report.presets.first, report.presets.count == 1,
+              preset.elements.allSatisfy({ $0.unsupportedEasyparLines.isEmpty }) else { return nil }
+        let bindings = preset.elements.flatMap(\.bindings)
+        guard bindings.count == lines.filter({ $0.split(separator: " ").first == ".easypar" }).count,
+              bindings.allSatisfy({ $0.address.message == .cc && $0.dataBits == 7 && !$0.mode.hasSuffix("/14") })
+        else { return nil }
+        return Set(bindings.map { MIDIControlID(
+            kind: .controlChange,
+            channel: UInt8($0.address.channel - 1),
+            number: $0.address.number
+        ) })
+    }
+
     public func copy(for slot: Int, device: UInt8) throws -> Self {
         guard (2 ... 32).contains(slot) else { throw Self.invalid }
         let prefix = String(format: "P%02d ", slot)

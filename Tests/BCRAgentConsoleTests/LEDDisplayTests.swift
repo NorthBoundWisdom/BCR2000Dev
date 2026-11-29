@@ -340,6 +340,36 @@ final class DeviceDisplayTests: XCTestCase {
         try await waitUntil("the value hold to end") { model.displayText == "P- 1" }
     }
 
+    func testReselectingConnectedHardwareKeepsConfirmedPresetWithoutNewIO() async throws {
+        let directory = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let stores = ConsoleStores(hardwareMap: JSONFileStore(fileURL: directory.appending(path: "map.json")),
+                                   configuration: JSONFileStore(fileURL: directory.appending(path: "config.json")))
+        let fixture = try BCLFixtures.encoderPreset(name: "Reference")
+        try stores.hardwareMap.save(fixture.hardwareMap)
+        let device = DisplayDevice(temporary: fixture.dump, names: .init(temporary: "Reference",
+                                                                         memory: ["Reference"] + (2 ... 32)
+                                                                             .map { "P\($0)" }))
+        device.supportsSnapshotReadback = true
+        let model = ConsoleViewModel(stores: stores, midiService: device, timing: .immediate)
+        try await waitUntil { model.pendingHardwareConnection != nil }
+        model.connectHardware(try XCTUnwrap(model.pendingHardwareConnection).id, mode: .read)
+        try await model.waitForBackgroundWork()
+        XCTAssertEqual(model.displayContent, .preset(1))
+        let reads = device.dumps, writes = device.voiceWrites
+
+        model.requestSource(.hardware) // Same binding setter as the header's selected segment.
+        XCTAssertEqual(model.displayText, "P- 1")
+        XCTAssertNotNil(model.deviceWork.presetWork.verifiedDisplayNames)
+        try await model.waitForBackgroundWork()
+        XCTAssertEqual(model.source, .hardware)
+        XCTAssertEqual(model.displayContent, .preset(1))
+        XCTAssertNil(model.pendingHardwareConnection)
+        XCTAssertEqual(device.dumps, reads)
+        XCTAssertEqual(device.voiceWrites, writes)
+        XCTAssertEqual(device.writes, 0)
+    }
+
     func testUnknownPresetNameIsNotGuessed() async throws {
         let directory = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: directory) }

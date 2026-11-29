@@ -54,7 +54,8 @@ final class ConsoleConnectionWork: ObservableObject, ConsoleDeviceOwner {
         [midiInitializationTask, connectionOfferTask, hardwareConnectionTask].compactMap { $0 }
     }
 
-    var bankPresented: @MainActor () -> Bool = { false }
+    weak var presetBank: ConsolePresetBank?
+    private var bankPresented: Bool { presetBank?.isPresented == true }
     var hasConnectionOffer: Bool { connectionOfferTask != nil }
     var presetSourceSwitchBlocked: Bool { preset.presetSourceSwitchBlocked }
     init(context: ConsoleDeviceContext, endpointStore: JSONFileStore<MIDIEndpointSelection>,
@@ -133,8 +134,10 @@ final class ConsoleConnectionWork: ObservableObject, ConsoleDeviceOwner {
     }
 
     func selectSource(_ newSource: DeviceSource) {
-        if newSource ==
-            .hardware { do { try session.requireHardwareAccess("gui_source") } catch { report(error); return } }
+        if newSource == .hardware {
+            do { try session.requireHardwareAccess("gui_source") } catch { report(error); return }
+            guard source != .hardware else { return }
+        }
         guard !presetSourceSwitchBlocked else {
             notice = ConsoleNotice(level: .warning, message: "预设操作尚未结束，暂不能切换设备来源。")
             return
@@ -154,7 +157,7 @@ final class ConsoleConnectionWork: ObservableObject, ConsoleDeviceOwner {
     }
 
     func offerHardwareConnection() {
-        guard !bankPresented(), canConfigureMIDI, source == .mock, connection.isConnected, hardwareSwitchWrites,
+        guard !bankPresented, canConfigureMIDI, source == .mock, connection.isConnected, hardwareSwitchWrites,
               !connectingHardware, !presetSourceSwitchBlocked else { return }
         connectionOfferTask?.cancel()
         declinedHardwareConnectionRoute = nil
@@ -166,7 +169,7 @@ final class ConsoleConnectionWork: ObservableObject, ConsoleDeviceOwner {
             defer { self.connectionOfferTask = nil }
             guard self.source == .mock, self.connection.isConnected,
                   self.connection.hasSameRoute(as: route) else { return }
-            guard !self.bankPresented(), self.hardwareSwitchWrites, !self.presetSourceSwitchBlocked else { return }
+            guard !self.bankPresented, self.hardwareSwitchWrites, !self.presetSourceSwitchBlocked else { return }
             self.pendingHardwareConnection = HardwareConnectionPrompt(
                 route: self.connection,
                 canRead: self.midi.supportsSnapshotReadback && !self.readableEncoders.isEmpty
@@ -219,7 +222,10 @@ final class ConsoleConnectionWork: ObservableObject, ConsoleDeviceOwner {
         let previousAlignmentTask = preset.alignmentTask
         let previousRestoreTask = recovery.restoreTask
         previousDisplayTask?.cancel()
-        if mode == .write, previousDisplayTask == nil, previousAlignmentTask == nil, previousRestoreTask == nil {
+        let checkReference = presetBank?.hasRegisteredReference == true
+        if mode == .write, !checkReference, previousDisplayTask == nil, previousAlignmentTask == nil,
+           previousRestoreTask == nil
+        {
             startupTaskID = nil; startupRoute = nil; connectingHardware = false
             session.selectSource(.hardware)
             return
@@ -247,6 +253,22 @@ final class ConsoleConnectionWork: ObservableObject, ConsoleDeviceOwner {
                       self.connection.hasSameRoute(as: route), self.connection.isConnected
                 else {
                     throw MIDIStartupError.noReply
+                }
+                if checkReference, let bank = self.presetBank {
+                    let names = try await self.withDisplayTransfer { try await self.midi.readPresetNames() }
+                    try Task.checkCancellation()
+                    guard self.startupTaskID == operation, self.source == .mock, self.connection.isConnected,
+                          self.connection.hasSameRoute(as: route),
+                          self.session.parameterSnapshot().revision == parameterRevision,
+                          self.session.configurationRevision == configurationRevision
+                    else { throw HardwareSnapshotError.invalid }
+                    if names.candidates.contains(1) || (names.temporaryName == nil &&
+                        names.memory.first?.trimmingCharacters(in: .whitespaces) == "")
+                    {
+                        guard mode == .read else { throw PresetOperationError("P1 是只读基准。请按硬件现状连接或进入工作预设。") }
+                        try bank.connectToPossibleReference(names)
+                        return
+                    }
                 }
                 if mode == .write {
                     self.session.selectSource(.hardware)
