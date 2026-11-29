@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import runpy
 from pathlib import Path
 import shutil
@@ -64,6 +65,58 @@ SURFACE_FILES = {
 }
 SURFACE_ARTIFACT = "surface-control-simulator"
 SURFACE_MANIFEST = "surface-control-manifest.json"
+
+
+# Source names follow the repository guide. The package filenames are public handoff paths.
+PROVIDER_GUIDES = {
+    "provider/api-v1.md": "PROVIDER_API.md",
+    "provider/quick-start.md": "README.md",
+    "provider/tool-compatibility.md": "PROVIDER_TOOL_COMPATIBILITY.md",
+    "provider/operator-and-display-clients.md": "SURFACE_CLIENTS.md",
+    "provider/process-owned-midi-rehearsal.md": "OWNED_VIRTUAL_REHEARSAL.md",
+    "provider/pipe-integration-guide.md": "F_PIPE_HANDOFF.md",
+    "provider/four-role-hardware-checklist.md": "F_CANDIDATE_ATTENDED.md",
+    "provider/status-panel-display-budget.md": "STATUS_PANEL_BUDGET.md",
+    "provider/status-panel-hardware-checklist.md": "H_STATUS_PANEL_ATTENDED.md",
+    "provider/surface-simulation.md": "SURFACE_SIMULATION.md",
+    "provider/simulation-chain-startup.md": "SURFACE_CHAIN_STARTUP.md",
+}
+
+
+def copy_provider_guides(output: Path, hardware_map: Path | None) -> None:
+    guides = dict(PROVIDER_GUIDES)
+    if hardware_map is not None:
+        guides.update(
+            {
+                "provider/hardware-role-readiness.md": "HARDWARE_ROLE_READINESS.md",
+                "provider/hardware-candidate-profiles.md": "HARDWARE_CANDIDATES.md",
+            }
+        )
+    links = {ROOT / "docs" / source: output / name for source, name in guides.items()}
+    links[ROOT / "examples/simulation/README.md"] = output / "examples/simulation/README.md"
+    links[ROOT / "build/seed/SurfacePlugins/docs/versioning.md"] = output / "versioning.md"
+    for source, name in guides.items():
+        original = ROOT / "docs" / source
+        destination = output / name
+        content = original.read_text()
+        for repo_path, packaged_path in links.items():
+            before = os.path.relpath(repo_path, original.parent)
+            after = os.path.relpath(packaged_path, destination.parent)
+            content = content.replace(f"]({before})", f"]({after})").replace(f"]({before}#", f"]({after}#")
+        # These source-only references are not part of the standalone delivery.
+        path = "docs/provider/gui-virtual-surface.md"
+        before = os.path.relpath(ROOT / path, original.parent)
+        url = f"https://github.com/NorthBoundWisdom/BCR2000Dev/blob/main/{path}"
+        content = content.replace(f"]({before})", f"]({url})").replace(f"]({before}#", f"]({url}#")
+        if hardware_map is not None and name in ("F_PIPE_HANDOFF.md", "F_CANDIDATE_ATTENDED.md"):
+            content = render_handoff_addresses(content, hardware_map)
+        destination.parent.mkdir(parents=True, exist_ok=True)
+        destination.write_text(content)
+
+    # Keep the published handoff path pointing to the current contract.
+    legacy_guide = output / "adr/0001-provider-domain-boundaries.md"
+    legacy_guide.parent.mkdir(exist_ok=True)
+    legacy_guide.write_text("[Provider 服务边界](../PROVIDER_API.md#服务边界)\n")
 
 
 def candidate_status(*, dirty, source_unpushed):
@@ -167,7 +220,7 @@ def package(output, configuration="release", skip_build=False, hardware_map=None
     with zipfile.ZipFile(surface_sdk) as archive:
         if any(name.startswith("surface_control_testing/") for name in archive.namelist()):
             raise ValueError("Runtime SDK must not contain test doubles")
-    shutil.copy2(ROOT / "docs/provider-tool-compatibility.json", output / "provider-tool-compatibility.json")
+    shutil.copy2(ROOT / "docs/provider/tool-compatibility.json", output / "provider-tool-compatibility.json")
     shutil.copy2(ROOT / "configs/surface_conformance_roles.json", output / "conformance-roles.json")
     support["copy_files"](shared, stage, ((source, name) for name, source in SURFACE_FILES.items()))
     # Static description of the --simulation-profile configuration, printed by the delivered binary.
@@ -196,7 +249,6 @@ def package(output, configuration="release", skip_build=False, hardware_map=None
         (output / "hardware-control-contract.json").write_bytes(hardware_contract)
         hardware_discovery = json.loads(hardware_contract)["discovery"]
         shutil.copy2(ROOT / "examples/hardware/role-readiness-request.json", output / "role-readiness-request.json")
-        shutil.copy2(ROOT / "docs/HARDWARE_ROLE_READINESS.md", output / "HARDWARE_ROLE_READINESS.md")
         readiness = subprocess.run(
             [
                 str(output / "BCRProfileTool"),
@@ -218,7 +270,6 @@ def package(output, configuration="release", skip_build=False, hardware_map=None
         ):
             raise ValueError("Invalid offline role readiness report")
         (output / "hardware-role-readiness.json").write_bytes(readiness.stdout)
-        shutil.copy2(ROOT / "docs/HARDWARE_CANDIDATES.md", output / "HARDWARE_CANDIDATES.md")
         candidate = output / "candidates/unverified-four-role"
         staged_candidate = subprocess.run(
             [
@@ -285,8 +336,6 @@ def package(output, configuration="release", skip_build=False, hardware_map=None
         shutil.copy2(
             ROOT / "configs/hardware_surface_conformance_roles.json", output / "hardware-conformance-roles.json"
         )
-    shutil.copy2(ROOT / "docs/SURFACE_SIMULATION.md", output / "SURFACE_SIMULATION.md")
-    shutil.copy2(ROOT / "docs/SURFACE_CHAIN_STARTUP.md", output / "SURFACE_CHAIN_STARTUP.md")
     shutil.copytree(
         ROOT / "Clients/Python/examples", output / "examples", ignore=shutil.ignore_patterns("__pycache__", "*.pyc")
     )
@@ -319,20 +368,8 @@ def package(output, configuration="release", skip_build=False, hardware_map=None
         ignore=shutil.ignore_patterns("__pycache__", "*.pyc"),
     )
     shutil.copytree(ROOT / "Schemas/Provider/1.0", output / "schemas")
-    for name in (
-        "PROVIDER_TOOL_COMPATIBILITY.md",
-        "SURFACE_CLIENTS.md",
-        "OWNED_VIRTUAL_REHEARSAL.md",
-        "F_PIPE_HANDOFF.md",
-        "F_CANDIDATE_ATTENDED.md",
-        "STATUS_PANEL_BUDGET.md",
-        "status-panel-budget-evidence.json",
-        "H_STATUS_PANEL_ATTENDED.md",
-    ):
-        if hardware_map is not None and name in ("F_PIPE_HANDOFF.md", "F_CANDIDATE_ATTENDED.md"):
-            (output / name).write_text(render_handoff_addresses((ROOT / "docs" / name).read_text(), hardware_map))
-        else:
-            shutil.copy2(ROOT / "docs" / name, output / name)
+    copy_provider_guides(output, hardware_map)
+    shutil.copy2(ROOT / "docs/provider/status-panel-budget-evidence.json", output / "status-panel-budget-evidence.json")
     subprocess.run(
         [
             sys.executable,
@@ -351,12 +388,6 @@ def package(output, configuration="release", skip_build=False, hardware_map=None
     generate_display_targets(output)
     shutil.copy2(ROOT / "configs/display_targets.py", output / "diagnostics/display_targets.py")
     shutil.copy2(ROOT / "configs/display_budget_report.py", output / "diagnostics/display_budget_report.py")
-    shutil.copy2(ROOT / "docs/PROVIDER_API.md", output / "PROVIDER_API.md")
-    (output / "adr").mkdir()
-    shutil.copy2(
-        ROOT / "docs/adr/0001-provider-domain-boundaries.md", output / "adr/0001-provider-domain-boundaries.md"
-    )
-    shutil.copy2(ROOT / "docs/PROVIDER_QUICKSTART.md", output / "README.md")
     if (ROOT / "LICENSE").is_file():
         shutil.copy2(ROOT / "LICENSE", output / "LICENSE")
 

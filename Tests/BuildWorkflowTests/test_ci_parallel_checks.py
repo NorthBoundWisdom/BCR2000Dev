@@ -119,7 +119,7 @@ class IndependentCIChecksTests(unittest.TestCase):
         macos = workflow.split("  checks:\n")[1]
         commands = [
             "python3 configs/validate_repo_commands.py .",
-            "python3 configs/display_budget_report.py --evidence docs/status-panel-budget-evidence.json --output docs/STATUS_PANEL_BUDGET.md --check",
+            "python3 configs/display_budget_report.py --evidence docs/provider/status-panel-budget-evidence.json --output docs/provider/status-panel-display-budget.md --check",
             "python3 configs/check_accessibility.py",
             "python3 -m compileall -q configs",
             "python3 configs/ci_parallel_checks.py tests --native-precompiled",

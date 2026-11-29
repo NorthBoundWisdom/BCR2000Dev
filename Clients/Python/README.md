@@ -29,5 +29,5 @@ locked SurfacePlugins package (`clients/python/surface_control/`, materialized a
 `build/seed/SurfacePlugins`), which also holds its unit tests and the Pipe integration example. The
 provider delivery ships it unchanged as `surface-control-sdk-1.1.0.zip`, with its file hash and
 shared revision recorded in `manifest.json`. To pin this provider's identity, pass both
-`provider_id` and `provider_header="BCR-Provider-Id"` to `surface_control.Client`. See
-`docs/SURFACE_SIMULATION.md`. This Provider SDK (`bcr_provider` 1.0.0) is unchanged.
+`provider_id` and `provider_header="BCR-Provider-Id"` to `surface_control.Client`. In the provider package, see
+`SURFACE_SIMULATION.md`. This Provider SDK (`bcr_provider` 1.0.0) is unchanged.

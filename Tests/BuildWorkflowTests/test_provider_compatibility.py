@@ -64,7 +64,7 @@ class CatalogueCompatibilityTests(unittest.TestCase):
                     sys.executable,
                     str(CHECKER),
                     "--record",
-                    str(ROOT / "docs/provider-tool-compatibility.json"),
+                    str(ROOT / "docs/provider/tool-compatibility.json"),
                     "--url",
                     f"http://127.0.0.1:{server.server_port}/mcp",
                     "--token-stdin",

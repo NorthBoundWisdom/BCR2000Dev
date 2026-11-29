@@ -17,25 +17,23 @@ Turn a knob to change a parameter, then send its value back to the LED ring. The
 
 [Project status](#project-status) · [Quick start](#quick-start) · [Connect hardware](#connect-a-physical-bcr2000) · [Features](#features) · [Documentation](#documentation)
 
-<img src="docs/images/console-overview.png" alt="BCR Agent Console: virtual BCR2000 panel on the left, parameter workspace in the center, and inspector on the right">
+<img src="docs/assets/screenshots/console-overview.png" alt="BCR Agent Console: virtual BCR2000 panel on the left, parameter workspace in the center, and inspector on the right">
 
 </div>
 
 ## Project status
 
-As of 2026-11-16 (software); hardware rows retain their previously recorded qualification scope:
-
 | Area | Status |
 | --- | --- |
 | Mock and software features | Parameters, Undo/Redo, scenes, color tags, macro toggle and per-step results, JSONL recording/offline review, input coverage, learning, preset alignment, agents (Mock / Codex), MCP, output safety gates, Provider, and Surface simulation have non-hardware regression tests. |
 | Languages and portable core | English, Simplified Chinese and Traditional Chinese. CI runs on Apple Silicon Macs, and the Foundation/domain/application targets can be tested separately on Linux. |
-| Physical device | Firmware 1.10, USB mode U-1, Preset 8; connected to the development Mac again. Identity queries, a 108-CC snapshot, and read-only temporary-preset readback passed. All 56 logical knob positions have been learned on hardware, and GUI startup reads back 56/56 current values. |
-| Connection and write validation | Connection confirmation, reading hardware, deferring connection, unplug/replug, unplugging while holding a button, controlled writes, and restoration passed on site. Assigned button actions and lock icons have only been spot-checked; agent button LEDs, display timing, and remaining LED ring modes still need hardware validation. |
-| Bidirectional USB communication | Some Macs need a development-signed DriverKit fix to write to the device. It works on this Mac; driver signing on another Mac remains blocked. |
+| Physical device | Firmware 1.10 in USB mode U-1 has been tested across 56 logical encoder positions and 52 button positions. MIDI addresses and ring modes come from the selected hardware preset. |
+| Connection and write validation | On-device checks cover sync confirmation, unplug/replug, held-button release, controlled writes and restoration. Relative encoding, NRPN and further ring-mode calibration remain open. |
+| Bidirectional USB communication | Some Macs require a separately development-signed DriverKit extension for USB output. See [USB diagnosis and verification](docs/hardware/macos-driverkit-usb.md). |
 | Distribution | CI produces an ad-hoc-signed main app package without Apple notarization or the DriverKit fix. Public distribution is on hold. |
 
 See [TODO](TODO.md) for remaining hardware checks (HW0–HW6) and pending decisions, [Next steps](PLAN.md) for the current execution order,
-and the [hardware connection checklist](HARDWARE_CONNECT_TEST.md) for on-site procedures.
+and the [hardware connection checklist](TODO.md#连接复验步骤) for on-site procedures.
 
 ## Highlights
 
@@ -45,24 +43,24 @@ and the [hardware connection checklist](HARDWARE_CONNECT_TEST.md) for on-site pr
 | 🔁 **Bidirectional synchronization** | Software parameters are the source of truth: hardware input changes parameters, and parameters determine feedback. Sliders, knobs, and agent writes use the same pipeline. |
 | 🧪 **Works without hardware** | In Mock Device mode, the panel itself acts as simulated hardware. Drag knobs and press buttons to try the full workflow. |
 | 🔐 **Confirm synchronization before connecting** | With an existing mapping, choose to read hardware, write software values and connect, or defer connection. The device stays unchanged until confirmation. |
-| 🎓 **Learning and explicit preset alignment** | Learn individual controls or read existing mappings with bulk knob learning. Alignment backs up and previews changes before a confirmed temporary-preset write, verifies by readback, and reports the BCL line if the device rejects a write or times out. [Inspect preset banks and global MIDI timing offline.](docs/hardware/BCR_PRESET_DEVELOPMENT.md) |
+| 🎓 **Learning and explicit preset alignment** | Learn individual controls or read existing mappings with bulk knob learning. Alignment backs up and previews changes before a confirmed temporary-preset write, verifies by readback, and reports the BCL line if the device rejects a write or times out. [Inspect preset banks and global MIDI timing offline.](docs/hardware/preset-development.md) |
 | 🤖 **Agent slots and MCP** | Eight slots can be started or interrupted by physical buttons. Connect a local Codex backend, review approvals on the Agent page, or use the local MCP service to read and write parameters from any client. |
 
 ## Interface tour
 
 | Agent slots | MIDI monitor |
 | :---: | :---: |
-| <img src="docs/images/workspace-agents.png" alt="Agent workspace: eight slots showing approval, running, and idle states"> | <img src="docs/images/workspace-midi-monitor.png" alt="MIDI monitor: live IN / OUT messages and their associated controls"> |
+| <img src="docs/assets/screenshots/workspace-agents.png" alt="Agent workspace: eight slots showing approval, running, and idle states"> | <img src="docs/assets/screenshots/workspace-midi-monitor.png" alt="MIDI monitor: live IN / OUT messages and their associated controls"> |
 | B1-row buttons perform the primary agent action; state blinking is available in Agent settings | Distinguishes device input, software feedback, and agent writes |
 
 | Optional panel: arm preview (enabled manually) |
 | :---: |
-| <img src="docs/images/workspace-arm-preview.png" alt="Arm preview enabled from the Panels menu, with side and top views"> |
+| <img src="docs/assets/screenshots/workspace-arm-preview.png" alt="Arm preview enabled from the Panels menu, with side and top views"> |
 | A pose preview driven by J1–J6, gripper, and other software parameters, illustrating how hardware and software edits share one parameter state |
 
 | Connection confirmation (isolated fake device) | Alignment preview (isolated fake device) |
 | :---: | :---: |
-| <img src="docs/images/connection-confirmation.png" alt="Connection confirmation: choose to read hardware or write software values; Mock remains active until confirmation"> | <img src="docs/images/preset-alignment.png" alt="Temporary preset alignment: options, change list, backup, and explicit write button"> |
+| <img src="docs/assets/screenshots/connection-confirmation.png" alt="Connection confirmation: choose to read hardware or write software values; Mock remains active until confirmation"> | <img src="docs/assets/screenshots/preset-alignment.png" alt="Temporary preset alignment: options, change list, backup, and explicit write button"> |
 | The device stays unchanged until the synchronization direction is confirmed | Preview is read-only; confirmation writes line by line and verifies readback, with restoration available |
 
 Screenshots use isolated instances with the Arm Example preset. The first four use Mock; the connection and alignment screenshots use an in-memory fake device
@@ -95,7 +93,7 @@ open build/app/BCRAgentConsole.app
 The shared business package `SurfacePlugins` is pinned to a full commit in `configs/surface_plugins.lock.json`; that commit is available on the
 HTTPS remote. Setup uses only the standard library and Git to fetch it into `build/seed/SurfacePlugins` and compile it. Before running `swift`
 commands directly, run `python3 configs/surface_plugins_dependency.py ensure`. FreeCM is not required to build.
-See [shared plugin integration](docs/SHARED_PLUGINS.md) for local acquisition sources (`SURFACE_PLUGINS_SOURCE`), lock upgrades, and validation rules.
+See [shared plugin integration](docs/architecture/shared-plugins.md) for local acquisition sources (`SURFACE_PLUGINS_SOURCE`), lock upgrades, and validation rules.
 
 On first launch, the app uses **Mock Device** mode and a neutral default configuration: `P1-1…P1-8` control eight generic parameters (0–100%),
 the `B1` row controls Agents 1–8, and `B2-8` resets the parameter group. All assignments can be edited in the inspector.
@@ -140,7 +138,7 @@ Enable Offline captures from Panels to inspect JSONL integrity and replay inputs
 
 Input coverage is a passive optional workspace for all 108 logical controls. It separates hardware and Mock observations, flags mapping mismatches, and exports a fingerprinted review without sending MIDI or learning controls.
 
-Macros support set, step, toggle and group reset, with applied/rejected results for each step and one Undo entry for the whole execution. See [configuration versions](docs/CONTROL_MAP.md#配置文件版本) and [native identifiers](docs/UI_IDENTIFIERS.md).
+Macros support set, step, toggle and group reset, with applied/rejected results for each step and one Undo entry for the whole execution. See [configuration versions](docs/console/control-mapping-and-feedback.md#配置文件版本) and [native identifiers](docs/console/accessibility-identifiers.md).
 
 ### Interface language
 
@@ -167,7 +165,7 @@ macOS system menus, file panels, system dialog buttons, and system error descrip
 4. **Learn mappings**: select a control on the panel, start learning from the inspector, then turn the encoder or press the button.
    Learning advances automatically to the next unlearned control in that section. Bulk learning can read all 32 physical knobs (56 logical positions)
    from the current hardware preset and snapshot, creating parameters only for unassigned knobs without guessing CCs or rewriting the device preset.
-   See [bulk knob learning](docs/CONTROL_MAP.md#%E5%85%A8%E5%8F%B0%E6%97%8B%E9%92%AE%E6%89%B9%E9%87%8F%E5%AD%A6%E4%B9%A0).
+   See [bulk knob learning](docs/console/control-mapping-and-feedback.md#%E5%85%A8%E5%8F%B0%E6%97%8B%E9%92%AE%E6%89%B9%E9%87%8F%E5%AD%A6%E4%B9%A0).
 5. **Align the device preset**: to configure buttons, LED rings, or locks on device-local buttons, choose Align Device Preset… from the device menu in the panel header.
    - First read, back up, and preview the changes. Only Write to Device changes the **temporary** preset and verifies readback; permanent storage is untouched.
    - Restore Original Preset restores the previous temporary preset and local mapping, even after closing the window or restarting the app. Up to five restore points are retained.
@@ -186,7 +184,7 @@ Preset backups live in `Backups/` under the same directory, accessible from the 
   then rechecks the working-copy definition. Manual confirmation without uniqueness proof lasts only for the current connection; old or unproven records show `----`.
   After connecting, a read-only working-copy readback always synchronizes LED rings; save failures remain visible.
 - Read/write animation direction and speed follow on-site observations; exact hardware timing still needs calibration.
-- The headless `BCRProviderService` still sends a full software snapshot automatically after connecting; it does not yet use the confirmation flow (PLAN D3).
+- The headless `BCRProviderService` defaults to `--hardware-output observe`. Explicit writes require `write`; startup and reconnection do not replay retained feedback. See the [Provider quick start](docs/provider/quick-start.md).
 
 > [!NOTE]
 > On some Macs, the BCR2000 USB OUT pipe needs a DriverKit compatibility fix for bidirectional operation. CI packages contain only the main app and
@@ -199,7 +197,7 @@ Preset backups live in `Backups/` under the same directory, accessible from the 
 - Buttons support parameter stepping (positive/negative, with wraparound), setting a specific value, and cycling through preset values.
 - Parameters can snap to a step size. Software and device input use the same quantization rules, correcting the source LED ring when needed.
 - Encoders support absolute, Relative 1 / Relative 2 modes, and relative step sizes, while LED rings retain absolute positions. Mock supports 14-bit NRPN
-  for high-resolution validation. Physical relative modes and NRPN still need hardware validation (HW3); see [control mapping](docs/CONTROL_MAP.md).
+  for high-resolution validation. Physical relative modes and NRPN still need hardware validation (HW3); see [control mapping](docs/console/control-mapping-and-feedback.md).
 - Bulk assignment works by control section/row and parameter group, with a difference preview before confirmation.
 - Pages/layers share parameter state and refresh all LEDs on switching; macros execute up to 64 parameter operations in sequence.
 
@@ -216,7 +214,7 @@ and interrupt running/queued slots. LEDs follow agent state; optional state blin
 
 A deterministic Mock Agent is the default. Select Codex in Settings and specify a local `codex` executable and working directory to give each slot
 an independent thread; access is read-only by default. Real approvals must be accepted or rejected in the specific request details on the Agent page.
-Physical buttons and MCP cannot approve requests. See the [Codex backend](docs/CODEX.md).
+Physical buttons and MCP cannot approve requests. See the [Codex backend](docs/console/codex-backend.md).
 
 ### General-purpose MCP control
 
@@ -233,7 +231,7 @@ python3 tools/mcp_smoke.py --parameter general.1 --legacy  # Compatibility proto
 python3 tools/mcp_stdio.py                                 # Bridge for stdio-only clients
 ```
 
-The shared business modules' unified `surface_` tools coexist with Provider 1.0. See [MCP](docs/MCP.md) and [tools and permissions](docs/SHARED_REMOTE_TOOLS.md).
+The shared business modules' unified `surface_` tools coexist with Provider 1.0. See [MCP](docs/interfaces/mcp-server.md) and [tools and permissions](docs/interfaces/shared-mcp-tools.md).
 
 ### External output (OSC / WebSocket / ROS 2)
 
@@ -247,8 +245,8 @@ python3 tools/arm_sim.py --port 9000
 
 Output requires a toggle-type enable parameter. Load Arm Example, select the enable parameter in Output settings, regenerate and review the limit draft, then apply it.
 Connect to local port 9000 from top-bar Output and start manually, then turn enable off and on (Mock `B2-1`).
-See [OSC](docs/OSC.md) and [WebSocket / ROS 2 output](docs/NETWORK_OUTPUT.md).
-Before connecting a real robot arm, complete a separate shutdown-plan review (TODO section 6).
+See [OSC](docs/interfaces/osc-output.md) and [WebSocket / ROS 2 output](docs/interfaces/websocket-and-rosbridge-output.md).
+Before connecting a real robot arm, complete a separate shutdown-plan review as described in [release and actuator review](TODO.md#发布与真实执行端).
 
 ### Provider interfaces and Surface simulation
 
@@ -260,15 +258,15 @@ The headless `BCRProviderService` requires neither a GUI nor an agent backend. `
 packages the executable, versioned SDK, schemas, diagnostic CLI, and examples. Consumers depend only on these artifacts.
 
 The optional `surface_control_*` 1.3 contract provides stable Mock profiles, input, and independent display feedback. Input, feedback, and reset permissions are disabled by default;
-simulated events do not count as physical operation. See [Provider API](docs/PROVIDER_API.md), [integration quick start](docs/PROVIDER_QUICKSTART.md),
-[Surface simulation](docs/SURFACE_SIMULATION.md), and [ADR 0001](docs/adr/0001-provider-domain-boundaries.md).
+simulated events do not count as physical operation. See [Provider API](docs/provider/api-v1.md), [integration quick start](docs/provider/quick-start.md),
+and [Surface simulation](docs/provider/surface-simulation.md).
 
-For the SDK status-panel demo, see [GUI virtual surface](docs/GUI_VIRTUAL_SURFACE.md). For separate operator and display credentials and their write budgets, see [surface clients](docs/SURFACE_CLIENTS.md).
+For the SDK status-panel demo, see [GUI virtual surface](docs/provider/gui-virtual-surface.md). For separate operator and display credentials and their write budgets, see [surface clients](docs/provider/operator-and-display-clients.md).
 
 ### Hardware diagnostics
 
-- Dependency-free Windows / macOS Python LED ring tests that learn actual CCs automatically: see [MIDI diagnostics](docs/hardware/MIDI_DIAGNOSTICS.md).
-- Remote connection, read-only preflight, automated readback matrices, and GUI sessions: see the [Mac remote test plan](docs/MAC_REMOTE_TEST_PLAN.md).
+- Dependency-free Windows / macOS Python LED ring tests that learn actual CCs automatically: see [MIDI diagnostics](docs/hardware/midi-diagnostics.md).
+- Remote connection, read-only preflight, automated readback matrices, and GUI sessions: see the [Mac remote test plan](docs/hardware/remote-mac-testing.md).
   `tools/package_macos_diagnostics.py` creates a diagnostic package with a checksum manifest; physical CC writes are disabled by default.
 
 ## Architecture
@@ -279,14 +277,14 @@ Physical controls → Learned hardware mapping → Function assignments → Para
                                   LED / ring feedback ← SurfaceEffect ← SurfaceSession
 ```
 
-- `BCRSurfaceDomain`, `BCRAgentDomain`, `BCRRobotDomain`, and `BCRChassisDomain` have independent state and tests, without dependencies on UI, CoreMIDI, or MCP.
+- `BCRSurfaceDomain` owns surface state and the device-independent input and feedback logic.
 - `BCRFoundation` provides shared value contracts and localization; Codex, CoreMIDI, persistence, and MCP/HTTP live in separate adapter modules.
 - `BCRProviderApplication` composes optional simulated devices; the GUI and standalone `BCRProviderService` reuse the same implementation.
-- `BCRAgentCore` provides compatibility exports only; new domains cannot depend on it. `BCRAgentConsole` is the GUI composition host.
+- `BCRAgentConsole` builds the native SwiftUI interface and connects to the device through the CoreMIDI adapter.
 - Agents, reference simulators, output safety gates, and example data come from the locked `SurfacePlugins` package, shared at the same commit with XTouchCompactDev. Each host retains its own console engine and hardware adapters.
 - `SurfaceSession` handles effects, device routing, learning, dropped-feedback counts, and MIDI logging. `SurfaceDevice` is implemented by Mock and CoreMIDI adapters; session tests use fake devices.
 
-See [control mapping and feedback](docs/CONTROL_MAP.md) and [provider domain boundaries](docs/adr/0001-provider-domain-boundaries.md) for the layered design.
+See [control mapping and feedback](docs/console/control-mapping-and-feedback.md) and [provider domain boundaries](docs/provider/api-v1.md#服务边界) for the layered design.
 
 ## Build, package, and release
 
@@ -297,15 +295,15 @@ python3 configs/macos_workflow.py package                              # Current
 python3 configs/macos_workflow.py package --architecture universal     # Apple Silicon + Intel
 ```
 
-Artifacts are written to `build/package/`. See the [packaging guide](docs/PACKAGING.md) for Developer ID signing and notarization.
+Artifacts are written to `build/package/`. See the [packaging guide](docs/release/macos-packaging.md) for Developer ID signing and notarization.
 
 **CI**: main / PR and version-tag builds use ad-hoc signing without certificates, Apple credentials, or GitHub Secrets.
 Pushing a tag such as `v1.2.3` creates a GitHub Release only after tests, ARM package startup and universal-slice validation pass; manual runs build without publishing.
-These packages are not notarized by Apple. See [tag releases](docs/TAG_RELEASE_SETUP.md).
+These packages are not notarized by Apple. See [tag releases](docs/release/tagged-releases.md).
 
 **DriverKit USB fix**: a complete installer with the fix requires Apple developer certificates and the appropriate entitlements/profiles. Personal use can rely on
 paid-account development signing for registered Macs. Public distribution to unregistered users also requires formal DriverKit distribution entitlement,
-Developer ID signing, and notarization; that application process is currently on hold. See [DriverKit validation](docs/DRIVERKIT_USB_PROOF.md) for test and maintenance procedures.
+Developer ID signing, and notarization; that application process is currently on hold. See [DriverKit validation](docs/hardware/macos-driverkit-usb.md) for test and maintenance procedures.
 
 **FreeCM (optional)**: `configs/freecm.commands.jsonc` provides Config / Build / Run / Test / Package entries;
 `configs/source_root_workflow.py` handles plugin initialization and cleanup. FreeCM is not required for the build itself.
@@ -327,14 +325,14 @@ git diff --check
 ```
 
 Development builds can use `--startup-smoke --render-ui` with `BCR_UI_SNAPSHOT_DIRECTORY` to render isolated snapshots of their own views without connecting to physical MIDI.
-See [contribution guidelines](CONTRIBUTING.md) for commit conventions and [native UI acceptance](docs/UI_ACCEPTANCE.md) for isolated interaction checks and offscreen-mode limitations.
+See [contribution guidelines](CONTRIBUTING.md) for commit conventions and [native UI acceptance](docs/testing/console-ui-acceptance.md) for isolated interaction checks and offscreen-mode limitations.
 Software tests and fake-device acceptance do not replace physical hardware qualification.
 
-The Foundation-based targets also have a Linux test slice. See [portable test commands](docs/testing/linux-targets.md).
+The Foundation-based targets also have a Linux test slice. See [portable test commands](docs/testing/linux-portable-targets.md).
 
 ## Documentation
 
-Start with the [documentation index](docs/README.md). For device setup, see [control mapping](docs/CONTROL_MAP.md) and [encoder LED ring modes](docs/hardware/LED_RING_MODES.md). For integration, use the [Provider quick start](docs/PROVIDER_QUICKSTART.md).
+Start with the [documentation index](docs/README.md). For device setup, see [control mapping](docs/console/control-mapping-and-feedback.md) and [encoder LED ring modes](docs/hardware/led-ring-modes.md). For integration, use the [Provider quick start](docs/provider/quick-start.md).
 
 ## License
 

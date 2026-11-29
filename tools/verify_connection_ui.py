@@ -4,7 +4,6 @@
 import json
 import os
 from pathlib import Path
-import sys
 
 from mcp_smoke import Client
 from native_ui import NativeUI
@@ -120,7 +119,11 @@ def run():
     capture = readme_capture or bool(capture_directory)
     width = 1680 if readme_capture else 1200
     size = "{1680, 900}" if readme_capture else "{1200, 760}"
-    images = Path(capture_directory) if capture_directory else Path(__file__).resolve().parent.parent / "docs/images"
+    images = (
+        Path(capture_directory)
+        if capture_directory
+        else Path(__file__).resolve().parent.parent / "docs/assets/screenshots"
+    )
     # The MCP listener can start before the SwiftUI window is registered with accessibility.
     ui.wait(lambda: ui.exists("surface.led"), "Native surface window did not become ready")
     ui.run(f"set frontmost to true\nset position of mainWindow to {{40, 40}}\nset size of mainWindow to {size}")

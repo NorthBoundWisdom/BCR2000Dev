@@ -9,6 +9,10 @@ from pathlib import Path
 import re
 
 ROOT = Path(__file__).resolve().parents[1]
+HANDOFF_SOURCES = {
+    "F_PIPE_HANDOFF.md": "provider/pipe-integration-guide.md",
+    "F_CANDIDATE_ATTENDED.md": "provider/four-role-hardware-checklist.md",
+}
 DOCUMENTS = {
     "F_PIPE_HANDOFF.md": {f"pushEncoder.1.{n}" for n in range(1, 5)},
     "F_CANDIDATE_ATTENDED.md": {"button.1.1", "button.1.2", "pushEncoder.1.1", "pushEncoder.1.2"},
@@ -23,7 +27,10 @@ def check(hardware_map: Path, docs: Path = ROOT / "docs") -> dict:
     }
     checked = []
     for name in DOCUMENTS:
-        content = (docs / name).read_text()
+        source = docs / HANDOFF_SOURCES[name]
+        if not source.is_file():
+            source = docs / name  # Existing flat handoff directory supplied via --docs.
+        content = source.read_text()
         seen = set()
         for line in content.splitlines():
             if not re.search(r"\bCC\d+", line):

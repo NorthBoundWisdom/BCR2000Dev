@@ -1,65 +1,6 @@
-# BCR Console 后续开发计划
+# BCR Console 路线图
 
-> 更新：2026-11-13。本文是阶段目标与验收标准；可勾选的细项在 [TODO.md](TODO.md)，
-> 开发规范见 [CONTRIBUTING.md](CONTRIBUTING.md)。
-
-> R2–R6/R8 的软件实现与历史阶段验收说明保留在下文；当前执行清单以 [TODO.md](TODO.md) 和 工作区根目录的 `AstroController/TODO.md` 为准，不重复启动已交付阶段。
-
-## 当前领域接口增量
-
-用户已确认可选控制台、参考机器人及 Ackermann 底盘模块，GUI 与独立服务共用应用服务，
-只开放回环 MCP/HTTP/SSE。代码、合同与黑盒交付按 [领域 TODO](TODO_DOMAIN_INTERFACES.md) 和
-[ADR 0001](docs/adr/0001-provider-domain-boundaries.md) 验证；未测实体行为与既有 R1 待办保持分开。
-
-BCR/XTouch已以同一固定commit装配Agent/参考模拟器/输出安全门/示例数据及统一surface_工具；
-共享七态/注入时间/注册表，控制台引擎与硬件适配各自保留。跨宿主M1同参考序列和M2/M3软件验收通过，
-BCR旧配置与Provider1.0保持兼容；正式发布/硬件仍按独立边界处理。
-共享依赖锁定提交已推送；Config 获取并编译 `build/seed` 依赖，Build 构建主应用。正式版本发布另行授权；详见 [共享插件接入](docs/SHARED_PLUGINS.md)。
-
-## 当前基线
-
-- 编号持久化区分内容唯一性证明与会话内手动确认，旧无标记记录不可恢复；唯一名称连接也读取工作副本同步灯环，磁盘确认失败保留错误提示。
-- GUI首帧不再同步等待CoreMIDI；驱动管理队列初始化、就绪前状态可见。LED改为直接消费结构化显示状态，锁定同名预设后台核对，临时编辑无法匹配时可显式确认实机编号。
-- LED保留悬停命中区域；说明锁定同名存储预设可能保持未知编号，以及系统错误描述在重启后换语言。
-- LED改为四位七段数码管的程序段码与向量渲染，数值/预设/on/oFF/未知和原12帧读写动画共用28条段路径，不使用字体。624项Swift测试及原生面板渲染验收通过。
-- 预设操作禁止MCP/显式切换来源；锁定且无编号证据的工作副本跳过同名全文比对。失败消息保存键与嵌套错误，系统原生语言延迟生效在设置页说明。620项Swift测试及原生预设/语言验收通过。
-- 中英文界面语言支持运行时切换并自动保存；主界面、设置、设置命令及消息通知更新，设备/Agent会话和参数保持不变。613项Swift测试及同进程原生中英文切换验收通过。
-- 预设号按新名称及同名候选全文校验后同步LED；跑马灯按传输行步进（每行一段、亮两段），读顺时针、写逆时针，与真机一致。
-  批量使能/Mock Agent及锁图标往返已现场验证，52键已还原仅显示；预设恢复审查增量修复覆盖排空取消流、首ACK与结束进度、确认丢弃与5层上限；新增锁定期间编号证据、连接等待排空、缓存重建及写盘减量复审修复；609项Swift测试及中英文隔离原生验收通过；本轮真机交互待复验。
-- 2026-11-13 设备接回本机：身份、108 条 CC 快照、554 帧临时预设只读回读通过；本机映射 108 个身份一致。
-  连接确认、读硬件、拔插、按住拔线及受控写入/恢复本轮通过；功能按键/锁图标、灯节奏等仍见 [连接实测清单](HARDWARE_CONNECT_TEST.md)。
-- F1–F3 完成：测试替身去重、逐脚本离屏能力表、通知维护与参数测试；连接流程中英文离屏通过。
-  离屏测试呈现与保留前台的场景限制见 [原生 UI 验收](docs/UI_ACCEPTANCE.md)。
-
-- 硬件按压动画覆盖顶部 PUSH、独立按钮和 USER；新发现的按钮仅显示输入，启用业务功能仍需明确学习。未配置/同址的实机按键方案已准备，硬件写入待用户确认。
-
-- GUI 启动已改为先读取已学习的实机绝对 CC 旋钮值，成功后无反馈切入实体模式。原生组键两轮无消息，当前组/预设号仍不猜测，视图明确区分查看组与最后输入组。
-
-- 灯环移除旧 13 灯累积条，按实际预设的 15 灯单点/单双点模式显示；低端五个边界样本已实测，其余档位和其他模式仍待人工验收。
-
-- 现行文档与历史交接已分离；六项隔离 Mock 的 [原生 UI 验收](docs/UI_ACCEPTANCE.md) 全部通过。
-- 108 个物理控件模型（`BCRLayout`）、实体学习映射（`HardwareMap`）、功能分配与参数
-  （`SurfaceConfiguration`）、双向同步引擎（`SurfaceEngine`）位于 `BCRSurfaceDomain`，
-  `BCRAgentCore` 保留兼容导出，有单元测试。
-- `MockBCR2000` 模拟 U-1 模式行为；虚拟面板在 Mock 下即硬件，在实体模式下为镜像。
-- 首次启动载入中性“默认配置”（8 个通用参数 + 8 个 Mock Agent + 复位）；“机械臂示例”
-  （6 关节 + 夹爪 + 速度 + 使能 + 复位）改为从“载入预置…”显式载入，集成测试仍以它为基线。
-- 配置替换保留设备时序策略、清除已移除控件的反馈；重新载入相同配置也停止运行中的输出，避免沿用旧安全门。
-- WP3–WP7（MCP、持久化、功能系统、安全门/OSC、相对编码与 NRPN）及审查修正已在 Mock 下完成。
-- 实体 BCR2000 已连接（CoreMIDI 可见 Port 1/2 输入、Port 1/2/3 输出），尚未完成 R1 实机验证。
-- 视窗保留自定义无标题栏样式，AppKit 处理移动与双击放大；面板阴影限于背景形状，避免拖曳合成卡顿。
-
-2026-11-10 补充：DriverKit codeless dext 的纯 USB 可行性验证已在保持 SIP 的当前 Mac 通过，
-包含设备回读与现场灯环；它是独立开发签署实验，尚未产品化分发。见
-[DriverKit 验证](docs/DRIVERKIT_USB_PROOF.md)，不改变 R1 全量验收要求。
-
-2026-11-11 补充：已从实体当前预设与快照显式批量学习全部 56 个旋钮位置，保留既有功能，
-补齐其余 48 个独立参数；运行 App 经 MCP 的 280 次设备回读全部一致。此项完成旋钮软件接入，
-不替代全部 108 控件、人工转动、按键、灯环视觉、重连与稳定性验收。见 [实机记录](docs/HARDWARE_VALIDATION.md)。
-
-2026-11-11 补充：界面、设置、状态与诊断提供简体中文 / English，默认跟随系统；
-顶栏齿轮与原生 Settings 页面保存语言选择，重启生效。翻译资源随原生/通用应用打包，
-已有参数名称、分组和实体映射保持原值。
+本页维护 R1–R8 的目标与验收标准。现场复验和待决事项见 [TODO](TODO.md)，下一步执行顺序见[工作计划](PLAN.md)。
 
 ## 目标与优先级
 
@@ -78,7 +19,7 @@ R1、R2 是真机推广的验收门槛；非硬件实现与离线回归可以先
 R8 已作为每轮验收的自动化入口。R3、R4、R5 的实现共用 R2 会话/效果管线，真机结论仍按 R1 分开记录。
 R5 的安全门同时约束硬件、滑块和 MCP 三种来源的写入。
 
-非硬件功能与本轮审查修复已完成，详见 docs/CODEX.md、docs/MCP.md 与 docs/NETWORK_OUTPUT.md。
+非硬件功能与本轮审查修复已完成，详见 docs/console/codex-backend.md、docs/interfaces/mcp-server.md 与 docs/interfaces/websocket-and-rosbridge-output.md。
 当前执行顺序：R1 实机验证（HW0–HW6）→ 按实测修正 Mock/引擎 → 校准实体反馈速率与策略 →
 真实执行端独立停机评审。正式分发按当前决定暂停，恢复后再做发布验收。
 
@@ -86,7 +27,7 @@ R5 的安全门同时约束硬件、滑块和 MCP 三种来源的写入。
 
 ## R1 实机闭环验证（P0）
 
-Relative／NRPN 和非当前组灯环的验收样本见 [BCR2000 预设开发与兼容性](docs/hardware/BCR_PRESET_DEVELOPMENT.md)。
+Relative／NRPN 和非当前组灯环的验收样本见 [BCR2000 预设开发与兼容性](docs/hardware/preset-development.md)。
 
 1. 在实体模式下逐区学习全部 108 个控件，记录当前 Preset 的实际消息（CC / Note、通道）。
 2. 测量并记录 BCR2000 在 U-1 下的行为：
@@ -97,12 +38,12 @@ Relative／NRPN 和非当前组灯环的验收样本见 [BCR2000 预设开发与
    - Relative 1/2 的方向、中性码、消息幅度/加速度、回显与绝对 LED 反馈；
    - NRPN CC99/98/6/38 的实际顺序、选择器保留、14-bit 回写及非当前组状态。
 3. 发现与 `MockBCR2000` 不一致的行为时，**先改 Mock 并加测试**，再改引擎。
-4. 结论写入 `docs/CONTROL_MAP.md`。
+4. 结论写入 `docs/console/control-mapping-and-feedback.md`。
 5. 验证 CoreMIDI 回调到达顺序：启动、USB 断开/重连时连接快照与输入批次的先后，
    确认主线程接收顺序、快照回写及旧输入处理；记录 `OSStatus -304` 是否复现（条件见 TODO）。
 
 验收：真机上 P1-1…P1-8 与参数滑块双向同步无跳变；B 行 Agent LED 随状态变化；
-断开 USB 再插回后，软件状态自动完整回写。
+断开 USB 再插回后，GUI 再次确认同步方向，按所选方向恢复。
 
 ## R2 同步可靠性（P0）
 
@@ -111,7 +52,7 @@ Relative／NRPN 和非当前组灯环的验收样本见 [BCR2000 预设开发与
    假设备整合测试覆盖，无需真机。
 2. **反馈调度**：同一控件在一帧内只发最后一个值（合并），全局限速；拖动滑块时不刷屏。
 3. **UI 刷新合并**：MIDI 输入批量进入引擎，`@Published` 每帧最多发布一次。
-4. **重连策略**：只恢复软件快照，丢弃断线期间的旧输入，不重放队列。
+4. **重连策略**：清除断线期间的旧输入与待发反馈；GUI 按用户确认的同步方向恢复。
 5. 30 分钟 soak：随机输入 + 随机软件修改，最终 Mock 值与引擎值一致。
 
 验收：soak 测试无分叉；连续拖动 10 秒 CPU 占用稳定；所有丢弃的反馈在 UI 可见。
@@ -132,17 +73,17 @@ Relative／NRPN 和非当前组灯环的验收样本见 [BCR2000 预设开发与
 4. [x] **首批工具**：`get_status`、`list_parameters`、`get_parameter`、`set_parameter`、
    `set_parameters`（原子批量）、`nudge_parameter`、`reset_group`、`list_controls`；
    配置写入权限下另有 `assign_control`、`create_parameter`、`update_parameter`。
-   协议与 schema 记录在 `docs/MCP.md`。
+   协议与 schema 记录在 `docs/interfaces/mcp-server.md`。
 5. [x] **验收工具**：`tools/mcp_smoke.py` 对运行中的 App 做端到端冒烟，之后每轮验收都要执行。
 6. [x] **扩展入口**：BCR 参数变化 SSE（快照 + 16 ms 合并的版本化变更）、Agent/设备控制工具及 stdio 桥接。
    新增控制权限默认关闭。SSE 是已公布能力的 BCR 扩展，不冒充标准 resources 订阅或请求级 SSE；
    后两者若有通用客户端需求，再独立规划协议扩展。
 
-已实现并提交未绑定控件学习/停止、配置写权限关闭与程序化凭据管道启动，见 [MCP 文档](docs/MCP.md)。
+已实现并提交未绑定控件学习/停止、配置写权限关闭与程序化凭据管道启动，见 [MCP 文档](docs/interfaces/mcp-server.md)。
 
 验收：使用通用 MCP 客户端或 Python 标准库脚本，写入 arm.j1=90 后滑块和 P1-1 LED 同步；
 面板操作可由 get_parameter 读回；保护参数、鉴权、Origin 和停止服务均按规则拒绝。
-2026-07-28 主协议与 2025-11-25 标准旧版模式均已在本机 App 验证，详见 docs/MCP.md。
+2026-07-28 主协议与 2025-11-25 标准旧版模式均已在本机 App 验证，详见 docs/interfaces/mcp-server.md。
 
 ## R3 精度与编码器模式（P1）
 
@@ -171,26 +112,26 @@ Relative／NRPN 和非当前组灯环的验收样本见 [BCR2000 预设开发与
 1. [x] WP6：定义 `ParameterSink` / `ParameterSource` 适配器边界：参数变化推送给外部系统，外部系统
    的实际状态（如关节实际角度）回到引擎并驱动 LED 环——这才是真正的“硬件 ↔ 机械臂”双向。
 2. [x] OSC（UDP）、WebSocket JSON、ROS 2 rosbridge 共用安全门；ROS 2 使用 rosbridge，不是原生 DDS。
-   真正的 URLSession/本机 RFC6455 模拟端覆盖心跳、状态、停止、错误和队列溢出，见 docs/NETWORK_OUTPUT.md。
+   真正的 URLSession/本机 RFC6455 模拟端覆盖心跳、状态、停止、错误和队列溢出，见 docs/interfaces/websocket-and-rosbridge-output.md。
 3. [x] WP6 安全约束（机械臂场景必须满足；对硬件、滑块、MCP 三种写入来源一视同仁）：
    - “使能”为关时不向执行端输出任何运动指令；
    - 软限位、单步最大变化量、速度上限在软件侧执行，不依赖执行端；
    - 适配器断线或心跳超时立即停止输出并在 UI 明确告警；
    - 支持“按住才动”（dead-man）按键作为可选使能方式。
-4. [x] 标准库 tools/arm_sim.py 仿真端与原生断线/重启验收；协议见 docs/OSC.md。
+4. [x] 标准库 tools/arm_sim.py 仿真端与原生断线/重启验收；协议见 docs/interfaces/osc-output.md。
 
 验收：仿真接收端看到的关节值与 UI 一致；断开连接 ≤ 500 ms 内 UI 告警并停止输出。
 
 ## R6 Agent / Codex（P2）
 
 [x] `codex app-server` 已接入 App，默认 Mock、明确连接 Codex；配置非敏感设置可持久化，任务不保存。
-集成/异常/审批/Stop All/独立槽位中断/重连回归以及 30 分钟离线 JSONL soak 已完成，见 docs/CODEX.md。
+集成/异常/审批/Stop All/独立槽位中断/重连回归以及 30 分钟离线 JSONL soak 已完成，见 docs/console/codex-backend.md。
 实体 Agent 按键在等待真实审批时只通知到 Agent 页查看；界面审批需具体详情已呈现。
 Agent 继续作为 `agentPrimaryAction` 控件功能，所有状态 LED 走同一反馈管线。
 
 ## R7 发布（P2）
 
-远端 CI 发布、Developer ID 公证、macOS 14 真机安装验收，流程见 `docs/PACKAGING.md`。
+远端 CI 发布、Developer ID 公证、macOS 14 真机安装验收，流程见 `docs/release/macos-packaging.md`。
 
 ## 开放问题
 
@@ -201,7 +142,7 @@ Agent 继续作为 `agentPrimaryAction` 控件功能，所有状态 LED 走同�
 
 R7 发布补充：tag 正式签署/公证与 DriverKit 配套工具管线已准备；
 Apple 正式授权、CI 凭证与未注册机器的完整安装验收仍是前置条件。
-见 [发布准备](docs/TAG_RELEASE_SETUP.md)。
+见 [发布准备](docs/release/tagged-releases.md)。
 
 当前发布选择：自用阶段不申请正式 DriverKit 授权；普通/tag CI 固定无需凭证的 ad-hoc 主程序构建。
 包含 USB 修复的完整版仍需 Apple 签署，作为以后显式启用的工作，见 README。
@@ -219,4 +160,4 @@ Codex UI、参数 SSE、页面/宏、WebSocket 与 ROS 2 rosbridge 已完成非�
 新增可选 `surface_control_*` 1.0 合同、稳定 Mock profile、CAS 输入与独立显示反馈。
 显式 `--simulation-profile` 提供普通演练参数；输入/反馈/reset 权限默认关闭，不能绕过参数保护或注入 hardware。
 通用 Python SDK 与可选 Pipe taskless 平台闭环示例随自包含交付件提供；既有 Provider1.0 与实体资格状态保持。
-接入与边界见 [SURFACE_SIMULATION.md](docs/SURFACE_SIMULATION.md)。
+接入与边界见 [Surface 模拟合同](docs/provider/surface-simulation.md)。

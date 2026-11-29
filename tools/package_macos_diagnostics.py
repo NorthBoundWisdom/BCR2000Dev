@@ -112,7 +112,7 @@ def build(output, baseline=None, target_profile=None, allow_dirty=False):
         root.mkdir(mode=0o700)
         for name in FILES:
             shutil.copy2(REPO / "tools" / name, root / name)
-        shutil.copy2(REPO / "docs/MAC_REMOTE_TEST_PLAN.md", root / "README.md")
+        shutil.copy2(REPO / "docs/hardware/remote-mac-testing.md", root / "README.md")
         native = root / "bin"
         native.mkdir()
         objects = []

@@ -4,7 +4,7 @@
 阶段计划见 [ROADMAP.md](ROADMAP.md)。
 
 共享插件联调期间，父工作区 D6 覆盖下述默认推送流程：每任务仅本地提交，不推送、不打标签、不建远端。
-计划版本发布后是否推送由用户决定；依赖与本地构建入口见 [共享插件接入](docs/SHARED_PLUGINS.md)。
+计划版本发布后是否推送由用户决定；依赖与本地构建入口见 [共享插件接入](docs/architecture/shared-plugins.md)。
 
 ## 1. 分支、提交与推送
 
@@ -106,14 +106,14 @@ MCP 控制接口（ROADMAP R8）完成后，每轮验收还要在运行中的 Ap
 ## 3. 架构规则
 
 - **分层**：物理控件 → 硬件映射 → 功能分配 → 参数状态。新概念先确定属于哪一层。
-- 领域拆分见 ADR 0001；`BCRAgentCore` 仅为兼容导出，不接受新领域逻辑。纯领域不依赖 UI、CoreMIDI、MCP、网络或具体 Agent 后端。
+- 模块职责见[共享插件](docs/architecture/shared-plugins.md#归属与运行)，调用方直接导入所属模块。纯领域不依赖 UI、CoreMIDI、MCP、网络或具体 Agent 后端。
 - `BCRAgentConsole` 与 `BCRProviderService` 为宿主；设备/协议/持久化均经独立适配器装配。
   视图只渲染状态、发出意图，不直接发送 MIDI，不包含业务规则。
 - 所有设备写回都通过 `SurfaceEngine` 返回的 `SurfaceEffect` 走 `SurfaceSession` 的效果管线，
   不另开旁路。
 - 软件参数是唯一事实来源；硬件输入改参数，参数决定反馈。
 - **Mock 与实体一致**：任何设备行为的假设必须同时体现在 `MockBCR2000` 中并有测试；
-  实测发现差异时先修 Mock，再修引擎，并更新 `docs/CONTROL_MAP.md`。
+  实测发现差异时先修 Mock，再修引擎，并更新 `docs/console/control-mapping-and-feedback.md`。
 - **不猜测用户的 BCR2000 预设**。实体映射只能来自学习；Mock 预设只描述 Mock。
 - 失败必须可见（通知条、状态栏计数或监视器），不加静默回退。
 - 涉及时间的逻辑把 `now: Date` 作为参数传入，便于测试。
@@ -138,9 +138,9 @@ MCP 控制接口（ROADMAP R8）完成后，每轮验收还要在运行中的 Ap
   由用户从“面板”菜单启用；涉及安全读数的面板在相关功能运行期间必须保持可见。
 - 首次启动的配置保持领域中性（`ConfigurationPreset.starter`）；领域示例作为预置由用户显式载入。
 - README 截图用 `tools/capture_readme_screenshots.py` 从隔离 Mock 实例重新生成，不手工截取桌面。
-- 界面支持简体中文与 English，默认跟随系统。新增界面/提示/错误文字通过 `L10n.text` 和
-  `Sources/BCRAgentCore/Resources/{en,zh-Hans}.lproj/Localizable.strings` 提供成对翻译；
-  插值占位符两种语言必须一致，用户输入的名称不翻译。语言设置对应用界面和自有消息即时生效，不重建控制台或设备/Agent 会话；保留用户命名和配置原值。
+- 界面支持简体中文、繁体中文和 English，默认跟随系统。新增界面/提示/错误文字通过 `L10n.text` 和
+  `Sources/BCRFoundation/Resources/{en,zh-Hans,zh-Hant}.lproj/Localizable.strings` 提供三种语言的翻译；
+  三种语言的插值占位符必须一致，用户输入的名称不翻译。语言设置对应用界面和自有消息即时生效，不重建控制台或设备/Agent 会话；保留用户命名和配置原值。
   macOS 系统菜单、文件面板、系统按钮及系统错误描述在下次启动时切换，设置页必须明确说明。控件简称沿用 `P组-序号`、`B行-序号`、`E行-序号`、`U序号`。
 - 交互控件提供无障碍标签；可调节控件支持 `accessibilityAdjustableAction`。
 - 破坏性操作（清空映射、删除参数、替换配置）必须二次确认。
@@ -153,6 +153,6 @@ MCP 控制接口（ROADMAP R8）完成后，每轮验收还要在运行中的 Ap
 
 ## 8. 文档
 
-- 行为变化时同步更新 `README.md`、`docs/CONTROL_MAP.md`；完成或新增计划时更新
+- 行为变化时同步更新 `README.md`、`docs/console/control-mapping-and-feedback.md`；完成或新增计划时更新
   `ROADMAP.md` 与 `TODO.md`。
 - 不在仓库中写入密钥、绝对用户路径、生成的应用包、MIDI 抓包或本地映射文件。

@@ -12,7 +12,6 @@ permission for the invoking terminal.
 import json
 import os
 import subprocess
-import sys
 import time
 from pathlib import Path
 
@@ -20,7 +19,7 @@ from mcp_smoke import Client
 
 pid = int(os.environ["BCR_INTEGRATION_APP_PID"])
 client = Client(os.environ["BCR_MCP_URL"], os.environ["BCR_MCP_TOKEN"])
-output = Path(__file__).resolve().parent.parent / "docs" / "images"
+output = Path(__file__).resolve().parent.parent / "docs/assets/screenshots"
 SIZE = (1680, 900)  # wide enough for the side-by-side workspace layout
 WORKSPACE = "scroll area 1 of group 1 of window 1"
 

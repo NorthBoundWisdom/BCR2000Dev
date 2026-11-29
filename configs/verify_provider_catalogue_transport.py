@@ -27,7 +27,7 @@ def main():
     args = parser.parse_args()
     binary = args.binary.resolve()
     args.output.mkdir(parents=True, exist_ok=False)
-    record = json.loads((ROOT / "docs/provider-tool-compatibility.json").read_text())
+    record = json.loads((ROOT / "docs/provider/tool-compatibility.json").read_text())
     described = json.loads(subprocess.check_output([str(binary), "--describe-surface"]))["discovery"]
     discovery_hash = hashlib.sha256(
         json.dumps(described, ensure_ascii=False, sort_keys=True, separators=(",", ":")).encode()
@@ -113,7 +113,7 @@ def main():
                             sys.executable,
                             str(ROOT / "Support/NativeDiagnostics/verify_provider_catalogue.py"),
                             "--record",
-                            str(ROOT / "docs/provider-tool-compatibility.json"),
+                            str(ROOT / "docs/provider/tool-compatibility.json"),
                             "--url",
                             ready["url"],
                             "--provider-id",

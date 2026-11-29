@@ -32,9 +32,10 @@ class HandoffAddressTests(unittest.TestCase):
             )
         )
         for name in checker.DOCUMENTS:
-            (self.root / name).write_bytes((ROOT / "docs" / name).read_bytes())
+            (self.root / name).write_bytes((ROOT / "docs" / checker.HANDOFF_SOURCES[name]).read_bytes())
 
     def testAllEightDocumentAddressesMatchExactMap(self):
+        self.assertEqual(checker.check(self.mapping)["passed_count"], 8)
         self.assertEqual(checker.check(self.mapping, self.root)["passed_count"], 8)
 
     def testOriginalCancelTypoFails(self):

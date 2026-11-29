@@ -17,25 +17,23 @@
 
 [项目状态](#项目状态) · [快速开始](#快速开始) · [连接实体设备](#连接实体-bcr2000) · [功能](#功能) · [文档](#文档)
 
-<img src="docs/images/console-overview.png" alt="BCR Agent Console 主界面：左侧为 BCR2000 虚拟面板，中间为参数工作区，右侧为检查器">
+<img src="docs/assets/screenshots/console-overview.png" alt="BCR Agent Console 主界面：左侧为 BCR2000 虚拟面板，中间为参数工作区，右侧为检查器">
 
 </div>
 
 ## 项目状态
 
-软件状态截至 2026-11-16；硬件条目保留此前记录的验收范围：
-
 | 方面 | 状态 |
 | --- | --- |
 | Mock 与软件功能 | 参数、撤销/重做、场景、颜色标签、宏 toggle 与逐步结果、JSONL 录制/离线审查、输入覆盖、学习、预设对齐、Agent（Mock / Codex）、MCP、输出安全门、Provider 与 Surface 模拟均有非硬件回归测试。 |
 | 语言与可移植核心 | English、简体中文、繁体中文。CI 在 Apple Silicon Mac 上运行，Foundation、领域及应用层目标可在 Linux 上单独测试。 |
-| 实体设备 | 固件 1.10、USB 模式 U-1、Preset 8，已接回开发机。身份查询、108 条 CC 快照和临时预设只读回读通过；56 个旋钮位置已实测学习，GUI 启动可读回 56/56 当前值。 |
-| 连接与写入实测 | 连接确认、读硬件、暂不连接、拔插、按住拔线、受控写入与恢复已在现场通过。业务按键与锁图标只做了样本验证；Agent 按键灯、显示屏节奏和其余灯环模式仍待实测。 |
-| USB 双向通讯 | 部分 Mac 需要开发签署的 DriverKit 修复才能写设备。本机已验证可用；另一台 Mac 的驱动签署仍受阻。 |
+| 实体设备 | 已在固件 1.10、USB 模式 U-1 下核对 56 个逻辑旋钮位置和 52 个按钮位置。MIDI 地址和灯环模式取决于实机当前预设。 |
+| 连接与写入实测 | 已在现场核对同步方向确认、拔插重连、按住拔线、受控写入与恢复。Relative、NRPN 和部分灯环模式仍待实机校准。 |
+| USB 双向通讯 | 部分 Mac 需要单独开发签署的 DriverKit 扩展才能向设备发送数据。见 [USB 诊断与复核](docs/hardware/macos-driverkit-usb.md)。 |
 | 分发 | CI 产出 ad-hoc 签名的主程序包，未经 Apple 公证，也不含 DriverKit 修复。正式分发暂停。 |
 
 剩余实机项（HW0–HW6）和待决策事项见 [TODO](TODO.md)；当前执行顺序见 [后续规划](PLAN.md)；
-连接现场步骤见 [硬件连接实测清单](HARDWARE_CONNECT_TEST.md)。
+连接现场步骤见 [硬件连接实测清单](TODO.md#连接复验步骤)。
 
 ## 亮点
 
@@ -52,17 +50,17 @@
 
 | Agent 槽位 | MIDI 监视 |
 | :---: | :---: |
-| <img src="docs/images/workspace-agents.png" alt="Agent 工作区：8 个槽位显示等待批准、运行中与空闲状态"> | <img src="docs/images/workspace-midi-monitor.png" alt="MIDI 监视工作区：实时显示 IN / OUT 消息与对应控件"> |
+| <img src="docs/assets/screenshots/workspace-agents.png" alt="Agent 工作区：8 个槽位显示等待批准、运行中与空闲状态"> | <img src="docs/assets/screenshots/workspace-midi-monitor.png" alt="MIDI 监视工作区：实时显示 IN / OUT 消息与对应控件"> |
 | B1 行按键即 Agent 主操作；可在 Agent 设置中启用状态闪烁 | 区分设备输入、软件回写与 Agent 写入 |
 
 | 专业面板：机械臂预览（手动启用） |
 | :---: |
-| <img src="docs/images/workspace-arm-preview.png" alt="从面板菜单启用后的机械臂预览：侧视与俯视姿态示意"> |
+| <img src="docs/assets/screenshots/workspace-arm-preview.png" alt="从面板菜单启用后的机械臂预览：侧视与俯视姿态示意"> |
 | 由 J1–J6、夹爪等软件参数驱动的姿态示意，说明硬件与软件编辑落在同一份参数状态 |
 
 | 连接确认（隔离假设备） | 对齐预览（隔离假设备） |
 | :---: | :---: |
-| <img src="docs/images/connection-confirmation.png" alt="连接确认：选择读取硬件或写入软件值，确认前保持 Mock"> | <img src="docs/images/preset-alignment.png" alt="对齐临时预设：选项、修改清单、备份和明确写入按钮"> |
+| <img src="docs/assets/screenshots/connection-confirmation.png" alt="连接确认：选择读取硬件或写入软件值，确认前保持 Mock"> | <img src="docs/assets/screenshots/preset-alignment.png" alt="对齐临时预设：选项、修改清单、备份和明确写入按钮"> |
 | 确认同步方向前不改动设备 | 预览只读；确认后逐行写入、回读核对，可恢复原预设 |
 
 截图从隔离实例生成并载入“机械臂示例”预置。前四张使用 Mock，连接/对齐两张使用内存假设备
@@ -95,7 +93,7 @@ open build/app/BCRAgentConsole.app
 共享业务包 `SurfacePlugins` 由 `configs/surface_plugins.lock.json` 固定到完整 commit，该提交已推送到
 HTTPS 远端。Setup 只用标准库和 Git 把它获取到 `build/seed/SurfacePlugins` 并编译；直接运行 `swift`
 命令前先执行 `python3 configs/surface_plugins_dependency.py ensure`。构建不需要 FreeCM。
-本地获取源（`SURFACE_PLUGINS_SOURCE`）、升级锁与校验规则见 [共享插件接入](docs/SHARED_PLUGINS.md)。
+本地获取源（`SURFACE_PLUGINS_SOURCE`）、升级锁与校验规则见 [共享插件接入](docs/architecture/shared-plugins.md)。
 
 首次启动处于 **Mock 设备** 模式并载入中性的“默认配置”：`P1-1…P1-8` 是 8 个通用参数（0–100 %），
 `B1` 行是 Agent 1–8，`B2-8` 复位参数组，全部都可以在检查器里修改。
@@ -136,7 +134,7 @@ MIDI 监视可将版本化 JSONL 录制到 Application Support/Captures，后台
 “离线录制”审查完整性，并在完全隔离的 Mock 会话中步进、运行、暂停、重置，不打开 MIDI 端口或发送录制输出；外部设备样本可审查通用字段但明确拒绝重播。
 
 输入覆盖审查被动记录全部 108 个逻辑控件，分开实体与 Mock 观察，提示映射不一致并导出带指纹的审查；不发送 MIDI 或学习控件。
-宏支持 set、step、toggle、resetGroup，每步呈现 applied/rejected 与原因，整个宏一次撤销。参见[配置文件版本](docs/CONTROL_MAP.md#配置文件版本)与[辅助功能标识](docs/UI_IDENTIFIERS.md)。
+宏支持 set、step、toggle、resetGroup，每步呈现 applied/rejected 与原因，整个宏一次撤销。参见[配置文件版本](docs/console/control-mapping-and-feedback.md#配置文件版本)与[辅助功能标识](docs/console/accessibility-identifiers.md)。
 
 ### 界面语言
 
@@ -162,7 +160,7 @@ macOS 系统菜单、文件面板、系统对话框按钮和系统错误描述�
    在实体模式下，操作未学习的控件会触发预设核对。确认实机换了预设后，软件回到 Mock，并提示切回原预设再连接。两个预设共用的 MIDI 地址本身无法触发此检查。
 4. **学习映射**：在面板上选中控件，在检查器点“从这里开始学习”，然后转动编码器或按下按键；
    学完自动跳到本区下一个未学习控件。也可从实体当前预设与快照一次批量学习全部 32 个旋钮（56 个逻辑位置），
-   只为未分配旋钮创建参数，不猜测 CC、不改写设备预设。见 [全台旋钮批量学习](docs/CONTROL_MAP.md#全台旋钮批量学习)。
+   只为未分配旋钮创建参数，不猜测 CC、不改写设备预设。见 [全台旋钮批量学习](docs/console/control-mapping-and-feedback.md#全台旋钮批量学习)。
 5. **对齐设备预设**：要补齐按键、设置灯环或锁定设备本地键时，从面板标题中的设备菜单选择“对齐设备预设…”。
    - 先只读读取、备份并显示修改清单；点“写入设备”才修改**临时**预设并回读核对，不写永久存储。
    - “恢复原预设”恢复对齐前的临时预设与本机映射，关闭窗口或重启 App 后仍可恢复，最多保留 5 层恢复点。
@@ -180,7 +178,7 @@ macOS 系统菜单、文件面板、系统对话框按钮和系统错误描述�
 - 预设编号依据当前证据显示；跨重启恢复只接受经同名候选全文唯一比对证明的记录，并重新核对工作副本定义。
   未证明唯一性的手动确认仅本次连接有效；旧记录或无法证明时显示 `----`。连接后始终只读回读工作副本同步灯环，保存失败会提示。
 - 读写动画的方向与速度来自现场观察，精确硬件时序仍待校准。
-- 无界面服务 `BCRProviderService` 连接设备后仍自动整体回写，尚未接入确认流程（PLAN D3）。
+- 无界面服务 `BCRProviderService` 默认采用 `--hardware-output observe`。显式反馈写入需要选择 `write`；启动和重连均不会重放保留的反馈。见 [Provider 快速开始](docs/provider/quick-start.md)。
 
 > [!NOTE]
 > 部分 Mac 上 BCR2000 的 USB OUT 管道需要 DriverKit 兼容修复才能双向工作。CI 安装包只含主程序，
@@ -193,7 +191,7 @@ macOS 系统菜单、文件面板、系统对话框按钮和系统错误描述�
 - 按键可配置参数步进（正负与越界循环）、指定值、按顺序循环预设。
 - 参数可启用步长吸附；软件与设备输入使用同一量化规则，必要时校正来源灯环。
 - 编码器支持绝对、相对 1 / 相对 2 模式与相对步长，灯环始终保持绝对位置；Mock 下可用 14-bit NRPN
-  验证高分辨率。实体的相对模式与 NRPN 仍待真机验证（HW3），见 [控制映射说明](docs/CONTROL_MAP.md)。
+  验证高分辨率。实体的相对模式与 NRPN 仍待真机验证（HW3），见 [控制映射说明](docs/console/control-mapping-and-feedback.md)。
 - 批量分配按控件区/行和参数组进行，先看差异再确认。
 - 页面/层共享参数状态，切换时整体回写 LED；宏按顺序执行最多 64 个参数操作。
 
@@ -210,7 +208,7 @@ macOS 系统菜单、文件面板、系统对话框按钮和系统错误描述�
 
 默认由确定性的 Mock Agent 驱动。在设置中选择 Codex 并指定本机 `codex` 可执行文件与工作目录后，
 每个槽位使用独立 Thread；默认只读。真实审批只能在 Agent 页的具体请求详情中批准或拒绝，实体按键和 MCP
-都不能批准。见 [Codex 后端](docs/CODEX.md)。
+都不能批准。见 [Codex 后端](docs/console/codex-backend.md)。
 
 ### 通用 MCP 控制接口
 
@@ -227,7 +225,7 @@ python3 tools/mcp_smoke.py --parameter general.1 --legacy  # 兼容协议
 python3 tools/mcp_stdio.py                                 # 给仅支持 stdio 的客户端使用的桥接
 ```
 
-共享业务的统一 `surface_` 工具与 Provider 1.0 并存，见 [MCP](docs/MCP.md) 与 [新工具与权限](docs/SHARED_REMOTE_TOOLS.md)。
+共享业务的统一 `surface_` 工具与 Provider 1.0 并存，见 [MCP](docs/interfaces/mcp-server.md) 与 [新工具与权限](docs/interfaces/shared-mcp-tools.md)。
 
 ### 外部输出（OSC / WebSocket / ROS 2）
 
@@ -241,8 +239,8 @@ python3 tools/arm_sim.py --port 9000
 
 输出需要一个开关类型的使能参数：先载入“机械臂示例”，在输出设置中选择使能参数，重新生成并检查限位草稿后应用；
 在顶栏“输出”中连接本机 9000 端口并手动启动，再先关闭、后开启使能（Mock `B2-1`）。
-见 [OSC 说明](docs/OSC.md) 与 [WebSocket / ROS 2 输出](docs/NETWORK_OUTPUT.md)。
-连接真实机械臂前，必须先完成独立停机方案评审（TODO 第 6 节）。
+见 [OSC 说明](docs/interfaces/osc-output.md) 与 [WebSocket / ROS 2 输出](docs/interfaces/websocket-and-rosbridge-output.md)。
+连接真实机械臂前，必须先完成独立停机方案评审，见[发布与真实执行端](TODO.md#发布与真实执行端)。
 
 ### Provider 接口与 Surface 模拟
 
@@ -254,13 +252,13 @@ GUI 通过 `--robot-sim` / `--chassis-sim` 显式启用，默认不开启。
 生成可执行文件、版本化 SDK、Schema、诊断 CLI 和示例，消费方只依赖这些产物。
 
 可选的 `surface_control_*` 1.3 合同提供稳定 Mock profile、输入与独立显示反馈；输入、反馈和 reset 权限默认关闭，
-模拟事件不算实体操作。见 [Provider API](docs/PROVIDER_API.md)、[接线说明](docs/PROVIDER_QUICKSTART.md)、
-[Surface 模拟](docs/SURFACE_SIMULATION.md) 与 [ADR 0001](docs/adr/0001-provider-domain-boundaries.md)。
+模拟事件不算实体操作。见 [Provider API](docs/provider/api-v1.md)、[接线说明](docs/provider/quick-start.md)与
+[Surface 模拟](docs/provider/surface-simulation.md)。
 
 ### 实机诊断
 
-- 无第三方依赖的 Windows / macOS Python 灯环测试，自动学习实际 CC：见 [MIDI 诊断](docs/hardware/MIDI_DIAGNOSTICS.md)。
-- 远程接线、只读预检、自动读回矩阵和 GUI 会话入口：见 [Mac 远程测试计划](docs/MAC_REMOTE_TEST_PLAN.md)；
+- 无第三方依赖的 Windows / macOS Python 灯环测试，自动学习实际 CC：见 [MIDI 诊断](docs/hardware/midi-diagnostics.md)。
+- 远程接线、只读预检、自动读回矩阵和 GUI 会话入口：见 [Mac 远程测试计划](docs/hardware/remote-mac-testing.md)；
   `tools/package_macos_diagnostics.py` 生成带校验清单的诊断包，默认不写实体 CC。
 
 ## 架构
@@ -271,14 +269,14 @@ GUI 通过 `--robot-sim` / `--chassis-sim` 显式启用，默认不开启。
                         LED / 灯环反馈 ← SurfaceEffect ← SurfaceSession
 ```
 
-- `BCRSurfaceDomain`、`BCRAgentDomain`、`BCRRobotDomain`、`BCRChassisDomain` 各自拥有独立状态与测试，不依赖 UI、CoreMIDI 或 MCP。
+- `BCRSurfaceDomain` 管理控制台状态、输入解释和反馈逻辑。
 - `BCRFoundation` 提供共享值合同与本地化；Codex、CoreMIDI、持久化及 MCP/HTTP 分属适配模块。
 - `BCRProviderApplication` 装配可选模拟设备；GUI 与独立 `BCRProviderService` 复用同一实现。
-- `BCRAgentCore` 只保留兼容导出，新领域不能依赖它；`BCRAgentConsole` 是 GUI 装配宿主。
+- `BCRAgentConsole` 负责原生 SwiftUI 界面，通过 CoreMIDI 适配器连接设备。
 - Agent、参考模拟器、输出安全门和示例数据来自锁定的 `SurfacePlugins`，与 XTouchCompactDev 共用同一提交；控制台引擎与硬件适配各自保留。
 - `SurfaceSession` 统一执行效果、设备路由、学习、反馈丢弃计数与 MIDI 日志；`SurfaceDevice` 分别由 Mock 与 CoreMIDI 适配器实现，会话测试使用假设备。
 
-分层设计见 [控制器映射与反馈](docs/CONTROL_MAP.md) 与 [领域边界](docs/adr/0001-provider-domain-boundaries.md)。
+分层设计见 [控制器映射与反馈](docs/console/control-mapping-and-feedback.md) 与 [领域边界](docs/provider/api-v1.md#服务边界)。
 
 ## 构建、打包与发布
 
@@ -289,15 +287,15 @@ python3 configs/macos_workflow.py package                              # 当前�
 python3 configs/macos_workflow.py package --architecture universal     # Apple Silicon + Intel
 ```
 
-产物位于 `build/package/`。Developer ID 签名与公证见 [打包指南](docs/PACKAGING.md)。
+产物位于 `build/package/`。Developer ID 签名与公证见 [打包指南](docs/release/macos-packaging.md)。
 
 **CI**：main / PR 与版本 tag 都使用无需证书的 ad-hoc 构建，不读取 Apple 凭据或 GitHub Secrets。
 推送 `v1.2.3` 这类 tag 后，测试、ARM 包启动与 Universal 切片验证通过才创建 GitHub Release；手动触发只构建不发布。
-这些包未经 Apple 公证。见 [Tag 发布](docs/TAG_RELEASE_SETUP.md)。
+这些包未经 Apple 公证。见 [Tag 发布](docs/release/tagged-releases.md)。
 
 **DriverKit USB 修复**：含修复的完整安装包需要 Apple 开发者证书与对应授权/profile。自用可用付费账号开发签署，
 在已登记的 Mac 上运行；面向未登记用户公开分发还需正式 DriverKit 分发授权、Developer ID 签署和公证，目前暂停申请。
-实测与维护步骤见 [DriverKit 验证](docs/DRIVERKIT_USB_PROOF.md)。
+实测与维护步骤见 [DriverKit 验证](docs/hardware/macos-driverkit-usb.md)。
 
 **FreeCM（可选）**：`configs/freecm.commands.jsonc` 提供 Config / Build / Run / Test / Package 入口，
 `configs/source_root_workflow.py` 负责插件初始化与清理；构建本身不需要 FreeCM。
@@ -319,14 +317,14 @@ git diff --check
 ```
 
 开发版可用 `--startup-smoke --render-ui` 与 `BCR_UI_SNAPSHOT_DIRECTORY` 生成自身视图的隔离渲染快照，不连接实体 MIDI。
-提交约定见 [开发规范](CONTRIBUTING.md)；隔离实例的交互验收与离屏模式限制见 [原生 UI 验收](docs/UI_ACCEPTANCE.md)。
+提交约定见 [开发规范](CONTRIBUTING.md)；隔离实例的交互验收与离屏模式限制见 [原生 UI 验收](docs/testing/console-ui-acceptance.md)。
 软件测试与假设备验收都不代替实机资格。
 
-Foundation 领域和 Provider 路由也有 Linux 测试入口，见[可移植测试命令](docs/testing/linux-targets.md)。
+Foundation 领域和 Provider 路由也有 Linux 测试入口，见[可移植测试命令](docs/testing/linux-portable-targets.md)。
 
 ## 文档
 
-按任务查找指南，请从[文档目录](docs/README.md)进入。设置实机时可直接查看[控制映射](docs/CONTROL_MAP.md)和[旋钮灯环模式](docs/hardware/LED_RING_MODES.md)；对接客户端见 [Provider 快速开始](docs/PROVIDER_QUICKSTART.md)。
+按任务查找指南，请从[文档目录](docs/README.md)进入。设置实机时可直接查看[控制映射](docs/console/control-mapping-and-feedback.md)和[旋钮灯环模式](docs/hardware/led-ring-modes.md)；对接客户端见 [Provider 快速开始](docs/provider/quick-start.md)。
 
 ## 许可证
 
